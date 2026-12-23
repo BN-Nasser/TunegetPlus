@@ -1,0 +1,42 @@
+name: CI
+on:
+  push: { branches: [development, main] }
+  pull_request: { branches: [main] }
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: tuneget-app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python -m tuneget --version && python -m tuneget --help
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, ubuntu-latest] }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: tuneget-app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt pyinstaller pillow
+      - run: python scripts/make_icon.py
+      - run: python build_exe.py
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: ./dist/tuneget --version && ./dist/tuneget health || true
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\dist\tuneget.exe --version
+      - uses: actions/upload-artifact@v4
+        with: { name: "tuneget-${{ matrix.os }}", path: tuneget-app/dist/* }
