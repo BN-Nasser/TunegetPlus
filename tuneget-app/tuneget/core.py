@@ -1,13 +1,28 @@
 import os, re, shutil, threading, time, queue, itertools
 import yt_dlp, json, datetime
 from . import spotify
-from .store import Store
+from .store import Store, data_dir
 
 VIDEO_QUALITIES = ["best", "2160", "1440", "1080", "720", "480", "360", "240"]
 AUDIO_FORMATS = ["mp3", "m4a", "opus", "best"]
 AUDIO_BITRATES = ["320", "256", "192", "128"]
 HAS_FFMPEG = shutil.which("ffmpeg") is not None
 SETTINGS = {"cookies_file": None, "cookies_browser": None, "ratelimit": None, "embed": True, "chapters": True, "skip_known": True, "proxy": None}  # optional, helps when YouTube asks "confirm you're not a bot"
+def _settings_path():
+    return os.path.join(data_dir(), "settings.json")
+def load_settings():
+    try:
+        with open(_settings_path(), encoding="utf-8") as f:
+            SETTINGS.update({k: v for k, v in json.load(f).items() if k in SETTINGS})
+    except Exception:
+        pass
+def save_settings():
+    try:
+        with open(_settings_path(), "w", encoding="utf-8") as f:
+            json.dump(SETTINGS, f, ensure_ascii=False)
+    except Exception:
+        pass
+load_settings()
 
 
 def default_dir():
@@ -281,7 +296,7 @@ class Manager:
         added, errors, skipped = [], [], []
         for url in [u.strip() for u in urls if u.strip()]:
             try:
-                if SETTINGS["skip_known"] and not opts.get("force") and self.store.in_history(url):
+                if SETTINGS["skip_known"] and not opts.get("force") and self.store.in_history(url, mode):
                     skipped.append(url)
                     continue
                 for j in self._expand(url, mode, quality, afmt, bitrate, outdir, opts):
