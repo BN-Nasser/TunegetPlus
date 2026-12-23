@@ -1,0 +1,10 @@
+tunegetplus (1.3.0-1) noble; urgency=medium
+
+  * Premium UI redesign: 4 focused sections, dark and light themes.
+  * Playlist preview with real thumbnails and per-item selection.
+  * Exact format table, SponsorBlock, subtitles, chapters, trim,
+    filename templates, proxy and concurrent fragments.
+  * JSON engine contract for other apps.
+  * First Debian/Ubuntu package and Snap Store refresh.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Wed, 23 Dec 2026 16:30:00 +0200

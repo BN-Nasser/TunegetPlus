@@ -1,0 +1,30 @@
+#!/usr/bin/make -f
+export DH_VERBOSE = 1
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	pip3 install --target=debian/tunegetplus/usr/lib/tunegetplus/vendor \
+		-r tuneget-app/requirements.txt
+
+override_dh_auto_install:
+	install -d debian/tunegetplus/usr/lib/tunegetplus \
+		debian/tunegetplus/usr/bin \
+		debian/tunegetplus/usr/share/applications \
+		debian/tunegetplus/usr/share/icons/hicolor/512x512/apps
+	cp -r tuneget-app/tuneget debian/tunegetplus/usr/lib/tunegetplus/
+	install -m 0644 tuneget-app/assets/tuneget.desktop \
+		debian/tunegetplus/usr/share/applications/tunegetplus.desktop
+	sed -i 's|^Exec=.*|Exec=tunegetplus ui|; s|^Icon=.*|Icon=tunegetplus|' \
+		debian/tunegetplus/usr/share/applications/tunegetplus.desktop
+	install -m 0644 tuneget-app/assets/tuneget-icon-512.png \
+		debian/tunegetplus/usr/share/icons/hicolor/512x512/apps/tunegetplus.png
+	printf '%s\n' '#!/bin/sh' \
+		'PYTHONPATH=/usr/lib/tunegetplus/vendor:/usr/lib/tunegetplus exec python3 -m tuneget "$$@"' \
+		> debian/tunegetplus/usr/bin/tunegetplus
+	chmod 0755 debian/tunegetplus/usr/bin/tunegetplus
+	ln -sf tunegetplus debian/tunegetplus/usr/bin/tuneget
+
+override_dh_auto_test:
+	cd tuneget-app && python3 -m unittest discover -s tests -v

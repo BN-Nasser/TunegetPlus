@@ -1,0 +1,69 @@
+name: tuneget
+base: core24
+version: "1.3.0"
+summary: Download YouTube & Spotify — preview, pick quality, done
+description: |
+  Tuneget+ downloads YouTube videos and playlists and Spotify playlists
+  with a premium app window and a full terminal.
+
+  Paste links and preview exactly what will be fetched — real thumbnails,
+  every playlist item with title, channel and duration — then pick video
+  quality or audio only (mp3, m4a, opus), choose the folder, done.
+
+  Queue with pause/resume/cancel/retry, SponsorBlock, subtitle picker,
+  chapters, trim, filename templates, proxy, search, subscriptions,
+  library and a built-in self test. Dark and light themes.
+
+  Download only content you have the right to download.
+grade: stable
+confinement: strict
+license: MIT
+website: https://github.com/BN-Nasser/TunegetPlus
+source-code: https://github.com/BN-Nasser/TunegetPlus
+issues: https://github.com/BN-Nasser/TunegetPlus/issues
+icon: tuneget-app/assets/tuneget-icon-512.png
+
+apps:
+  tuneget:
+    command: bin/tuneget ui
+    desktop: usr/share/applications/tuneget.desktop
+    plugs:
+      - network
+      - network-bind
+      - home
+      - removable-media
+      - desktop
+      - desktop-legacy
+      - x11
+      - wayland
+      - browser-support
+    environment:
+      PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/tunegetplus
+  tuneget-cli:
+    command: bin/tuneget
+    plugs:
+      - network
+      - network-bind
+      - home
+      - removable-media
+    environment:
+      PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/tunegetplus
+
+parts:
+  tuneget:
+    plugin: python
+    source: tuneget-app
+    python-requirements: [requirements.txt]
+    stage-packages:
+      - ffmpeg
+    override-build: |
+      craftctl default
+      mkdir -p "$CRAFT_PART_INSTALL/usr/lib/tunegetplus" \
+               "$CRAFT_PART_INSTALL/usr/share/applications" \
+               "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps"
+      cp -r tuneget "$CRAFT_PART_INSTALL/usr/lib/tunegetplus/"
+      cp assets/tuneget.desktop "$CRAFT_PART_INSTALL/usr/share/applications/"
+      cp assets/tuneget-icon-512.png \
+         "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/tuneget.png"
+      sed -i 's|^Exec=.*|Exec=tuneget ui|' \
+         "$CRAFT_PART_INSTALL/usr/share/applications/tuneget.desktop"
