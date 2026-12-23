@@ -1,0 +1,63 @@
+{
+  "name": "vidflow",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local media downloader for Linux",
+  "homepage": "https://github.com/vidflow/vidflow",
+  "author": {
+    "name": "VidFlow Team",
+    "email": "maintainers@vidflow.local"
+  },
+  "type": "module",
+  "main": "dist-electron/main/main.js",
+  "scripts": {
+    "dev": "concurrently -k --success command-3 \"vite --host 127.0.0.1\" \"tsc -p tsconfig.electron.json --watch\" \"wait-on http://127.0.0.1:5173 file:dist-electron/main/main.js && VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
+    "build": "tsc -p tsconfig.json && vite build && tsc -p tsconfig.electron.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "package:linux": "npm run build && electron-builder --linux AppImage deb"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "framer-motion": "^11.11.17",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.0",
+    "electron-builder": "^25.1.8",
+    "electron": "32.3.3",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.16",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.vidflow.desktop",
+    "productName": "VidFlow",
+    "executableName": "vidflow",
+    "files": [
+      "dist-electron/**/*",
+      "dist/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "AudioVideo",
+      "icon": "assets/vidflow.svg",
+      "maintainer": "VidFlow Team <maintainers@vidflow.local>",
+      "desktop": {
+        "Name": "VidFlow",
+        "Comment": "Local media downloader"
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "VidFlow Desktop (debug)",
+            "type": "chrome",
+            "request": "launch",
+            "url": "http://127.0.0.1:5173",
+            "webRoot": "${workspaceFolder}/apps/desktop/src",
+            "preLaunchTask": "vidflow-frontend: dev",
+            "presentation": {
+                "group": "VidFlow",
+                "order": 2
+            }
+        },
+        {
+            "name": "VidFlow Sidecar (FastAPI :8765)",
+            "type": "python",
+            "request": "attach",
+            "connect": {
+                "host": "127.0.0.1",
+                "port": 5678
+            },
+            "pathMappings": [
+                {
+                    "localRoot": "${workspaceFolder}/apps/core",
+                    "remoteRoot": "${workspaceFolder}/apps/core"
+                }
+            ],
+            "preLaunchTask": "vidflow-sidecar: dev",
+            "presentation": {
+                "group": "VidFlow",
+                "order": 3
+            }
+        }
+    ],
+    "compounds": [
+        {
+            "name": "VidFlow: Debug All Services",
+            "configurations": [
+                "VidFlow Sidecar (FastAPI :8765)",
+                "VidFlow Desktop (debug)"
+            ],
+            "preLaunchTask": "vidflow: start all services",
+            "stopAll": true,
+            "presentation": {
+                "group": "VidFlow",
+                "order": 1
+            }
+        }
+    ]
+}

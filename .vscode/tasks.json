@@ -1,0 +1,85 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "type": "shell",
+            "label": "vidflow-frontend: dev",
+            "command": "npm run dev",
+            "options": {
+                "cwd": "${workspaceFolder}/apps/desktop"
+            },
+            "isBackground": true,
+            "runOptions": {
+                "instanceLimit": 1,
+                "instancePolicy": "silent"
+            },
+            "problemMatcher": {
+                "owner": "vite",
+                "pattern": {
+                    "regexp": "^$"
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "VITE",
+                    "endsPattern": "Local:"
+                }
+            }
+        },
+        {
+            "type": "shell",
+            "label": "vidflow-sidecar: dev",
+            "command": "if [ -x \"${workspaceFolder}/.venv/bin/python\" ] && \"${workspaceFolder}/.venv/bin/python\" -c \"import debugpy, fastapi, uvicorn\" >/dev/null 2>&1; then PYTHON=\"${workspaceFolder}/.venv/bin/python\"; elif [ -n \"${CONDA_PREFIX:-}\" ] && [ -x \"$CONDA_PREFIX/bin/python\" ] && \"$CONDA_PREFIX/bin/python\" -c \"import debugpy, fastapi, uvicorn\" >/dev/null 2>&1; then PYTHON=\"$CONDA_PREFIX/bin/python\"; elif /usr/bin/python3.10 -c \"import debugpy, fastapi, uvicorn\" >/dev/null 2>&1; then PYTHON=/usr/bin/python3.10; else echo 'VidFlow sidecar environment is missing debugpy, fastapi, or uvicorn'; exit 1; fi; echo \"VidFlow Sidecar starting Uvicorn on 127.0.0.1:8765 with $PYTHON\"; exec \"$PYTHON\" -m debugpy --listen 127.0.0.1:5678 -m uvicorn app.main:app --host 127.0.0.1 --port 8765",
+            "options": {
+                "cwd": "${workspaceFolder}/apps/core",
+                "env": {
+                    "PYTHONPATH": "${workspaceFolder}/apps/core",
+                    "PYTHONUNBUFFERED": "1"
+                }
+            },
+            "isBackground": true,
+            "runOptions": {
+                "instanceLimit": 1,
+                "instancePolicy": "silent"
+            },
+            "problemMatcher": {
+                "owner": "uvicorn",
+                "pattern": {
+                    "regexp": "^$"
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "VidFlow Sidecar starting Uvicorn",
+                    "endsPattern": "Uvicorn running on http://127.0.0.1:8765"
+                }
+            },
+            "dependsOn": [
+                "vidflow-sidecar: prepare"
+            ]
+        },
+        {
+            "label": "vidflow-sidecar: prepare",
+            "type": "shell",
+            "command": "if [ -x \"${workspaceFolder}/.venv/bin/python\" ] && \"${workspaceFolder}/.venv/bin/python\" -c \"import debugpy, fastapi, uvicorn\" >/dev/null 2>&1; then echo 'VidFlow sidecar environment ready: .venv'; elif [ -n \"${CONDA_PREFIX:-}\" ] && [ -x \"$CONDA_PREFIX/bin/python\" ] && \"$CONDA_PREFIX/bin/python\" -c \"import debugpy, fastapi, uvicorn\" >/dev/null 2>&1; then echo \"VidFlow sidecar environment ready: $CONDA_PREFIX\"; elif /usr/bin/python3.10 -c \"import debugpy, fastapi, uvicorn\" >/dev/null 2>&1; then echo 'VidFlow sidecar environment ready: /usr/bin/python3.10'; else echo 'VidFlow sidecar environment is missing debugpy, fastapi, or uvicorn'; exit 1; fi",
+            "options": {
+                "cwd": "${workspaceFolder}/apps/core"
+            },
+            "runOptions": {
+                "instanceLimit": 1,
+                "instancePolicy": "silent"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "vidflow: start all services",
+            "dependsOn": [
+                "vidflow-sidecar: dev",
+                "vidflow-frontend: dev"
+            ],
+            "dependsOrder": "sequence",
+            "runOptions": {
+                "instanceLimit": 1,
+                "instancePolicy": "silent"
+            }
+        }
+    ]
+}

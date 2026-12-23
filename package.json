@@ -1,0 +1,15 @@
+{
+  "name": "vidflow",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/desktop"],
+  "scripts": {
+    "dev": "npm --workspace apps/desktop run dev",
+    "build": "npm --workspace apps/desktop run build",
+    "typecheck": "npm --workspace apps/desktop run typecheck",
+    "test:sidecar": "python3.11 -m pytest apps/core/tests -q",
+    "sidecar:dev": "PYTHONPATH=apps/core /usr/bin/python3.10 -m uvicorn app.main:app --host 127.0.0.1 --port 8765",
+    "sidecar:test": "PYTHONPATH=apps/core /usr/bin/python3.10 -m pytest apps/core/tests -q",
+    "vidflow-cli": "PYTHONPATH=. /usr/bin/python3.10 vidflow_cli.py"
+  }
+}
