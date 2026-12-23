@@ -61,3 +61,5 @@ Icon: tuneget-app/assets/tuneget-icon-512.png (512×512)
   `ppa:bn-nasser/tunegetplus`, then `debuild -S` + `dput` source package
   from this repo's debian/ packaging; users then:
   `sudo add-apt-repository ppa:bn-nasser/tunegetplus && sudo apt install tunegetplus`
+
+> Gate (2026-12-23): do NOT upload to Snap Store until terminal features are added and re-tested. CI/merge prep only.
