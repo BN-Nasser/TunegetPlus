@@ -123,9 +123,21 @@ def preview(urls):
 def analyze(url):
     """Look at a link without downloading: title, formats (res/fps/codec/size), chapters, subtitle languages."""
     if spotify.is_spotify(url):
+        try:
+            f = spotify.preview_fast(url)
+        except Exception:
+            f = None
+        if f and f["entries"]:
+            return {"kind": "spotify", "title": f["name"], "count": len(f["entries"]), "formats": [],
+                    "thumbnail": f.get("thumbnail"),
+                    "duration": sum(e["duration"] or 0 for e in f["entries"]) or None,
+                    "entries": f["entries"][:500], "chapters": [], "subtitles": []}
         i = spotify.read(url)
         return {"kind": "spotify", "title": i["name"], "count": len(i["songs"]), "formats": [],
-                "entries": [{"title": f"{t.artist} - {t.name}"} for t in i["songs"]][:200],
+                "entries": [{"index": n, "title": f"{t.artist} - {t.name}",
+                             "duration": getattr(t, "duration", None),
+                             "thumb": getattr(t, "cover_url", None),
+                             "url": getattr(t, "url", None)} for n, t in enumerate(i["songs"], 1)][:200],
                 "chapters": [], "subtitles": []}
     o = _base_opts()
     o.update(extract_flat="in_playlist", skip_download=True)
