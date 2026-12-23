@@ -4,7 +4,7 @@ Spotify audio is protected: spotdl reads the track list (title, artist, album,
 cover) from Spotify, finds the matching audio on YouTube / YouTube Music and
 downloads and tags it. spotdl is used as a library, not copied.
 """
-import re, shutil, threading
+import json, re, shutil, threading, urllib.request
 
 _RE = re.compile(r"open\.spotify\.com/(?:intl-[a-z]+/)?(playlist|album|track|artist)/([A-Za-z0-9]+)")
 _lock = threading.Lock()
@@ -94,3 +94,50 @@ def download(song, job, fmt, bitrate, outdir):
     if not path:
         raise RuntimeError("No match found or download failed (see log)")
     return str(path)
+
+
+def preview_fast(url):
+    """Fast public preview via Spotify embed page (no spotdl metadata crawl).
+    Returns {name, kind, entries:[{index,title,artist,duration,url}]} or None."""
+    m = _RE.search(url)
+    if not m:
+        return None
+    kind, sid = m.group(1), m.group(2)
+    req = urllib.request.Request(f"https://open.spotify.com/embed/{kind}/{sid}",
+                                 headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        html = r.read().decode("utf-8", "replace")
+    mm = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', html, re.S)
+    if not mm:
+        return None
+    data = json.loads(mm.group(1))
+    def find(o, k):
+        if isinstance(o, dict):
+            if k in o:
+                return o[k]
+            for v in o.values():
+                r = find(v, k)
+                if r is not None:
+                    return r
+        elif isinstance(o, list):
+            for v in o:
+                r = find(v, k)
+                if r is not None:
+                    return r
+    tracks = find(data, "trackList") or []
+    entries = []
+    for i, t in enumerate(tracks, 1):
+        uri = t.get("uri", "")
+        tid = uri.rsplit(":", 1)[-1] if uri else ""
+        entries.append({"index": i, "title": f"{t.get('subtitle','')} - {t.get('title','')}".strip(" -"),
+                        "duration": (t.get("duration") or 0) / 1000 or None,
+                        "url": f"https://open.spotify.com/track/{tid}" if tid else url,
+                        "thumb": None})
+    cover = find(data, "coverArt")
+    thumb = None
+    if isinstance(cover, dict):
+        srcs = cover.get("sources") or []
+        if srcs:
+            thumb = srcs[0].get("url")
+    return {"name": find(data, "name") or "Spotify", "kind": kind,
+            "entries": entries, "thumbnail": thumb}
