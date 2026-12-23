@@ -115,7 +115,7 @@ def add_dl_opts(d):
     d.add_argument("--no-embed", action="store_true", help="do not embed thumbnail and tags")
     d.add_argument("--limit", type=int, default=None, metavar="KB/S", help="speed limit in KB/s")
     d.add_argument("--sponsorblock", choices=["remove", "mark"], default=None, help="SponsorBlock: remove or mark sponsor segments")
-    d.add_argument("--template", default=None, metavar="TMPL", help="output filename template, e.g. '%(uploader)s - %(title)s'")
+    d.add_argument("--template", default=None, metavar="TMPL", help="output filename template, e.g. '%%(uploader)s - %%(title)s'")
     d.add_argument("--proxy", default=None, metavar="URL", help="proxy URL, e.g. socks5://127.0.0.1:1080")
     d.add_argument("--fragments", type=int, default=None, metavar="N", help="concurrent fragment downloads (1-16)")
     d.add_argument("--trim", default=None, metavar="START-END", help="download only a section, e.g. 01:30-04:00")
@@ -327,7 +327,7 @@ def dispatch(a):
     if a.cmd == "preview":
         urls = [u for x in a.urls for u in core.split_links(x)]
         if a.json:
-            print(json.dumps({"items": core.preview(urls)}, ensure_ascii=False)); return 0
+            items=core.preview(urls); print(json.dumps({"items": items}, ensure_ascii=False)); return 1 if items and all(i.get("error") for i in items) else 0
         cmd_preview(urls); return 0
     if a.cmd == "search":
         for i, x in enumerate(core.search_youtube(" ".join(a.words), a.n), 1):
