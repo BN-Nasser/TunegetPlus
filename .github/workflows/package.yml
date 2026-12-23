@@ -19,8 +19,9 @@ jobs:
           sudo apt-get install -y ../tunegetplus_*.deb
           tunegetplus --version
           tunegetplus health || true
+      - run: cp ../tunegetplus_*.deb .
       - uses: actions/upload-artifact@v4
-        with: { name: tunegetplus-deb, path: ../tunegetplus_*.deb }
+        with: { name: tunegetplus-deb, path: tunegetplus_*.deb }
   snap:
     runs-on: ubuntu-24.04
     steps:
