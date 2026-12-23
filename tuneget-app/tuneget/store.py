@@ -12,7 +12,13 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.lock = threading.Lock()
         with self.db:
-            self.db.execute("CREATE TABLE IF NOT EXISTS history(url TEXT PRIMARY KEY, title TEXT, file TEXT, mode TEXT, size INT, done_at REAL)")
+            self.db.execute("CREATE TABLE IF NOT EXISTS history(url TEXT, title TEXT, file TEXT, mode TEXT, size INT, done_at REAL, PRIMARY KEY(url, mode))")
+            row = self.db.execute("SELECT sql FROM sqlite_master WHERE name='history'").fetchone()
+            if row and "PRIMARY KEY(url, mode)" not in row[0]:
+                self.db.execute("ALTER TABLE history RENAME TO history_old")
+                self.db.execute("CREATE TABLE history(url TEXT, title TEXT, file TEXT, mode TEXT, size INT, done_at REAL, PRIMARY KEY(url, mode))")
+                self.db.execute("INSERT OR IGNORE INTO history SELECT * FROM history_old")
+                self.db.execute("DROP TABLE history_old")
             self.db.execute("CREATE TABLE IF NOT EXISTS queue(id INTEGER PRIMARY KEY, spec TEXT)")
             self.db.execute("CREATE TABLE IF NOT EXISTS subs(id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT UNIQUE, title TEXT, interval INT, last_id TEXT, last_check REAL, spec TEXT, paused INT DEFAULT 0)")
 
@@ -28,8 +34,8 @@ class Store:
     def history(self, limit=200):
         return self.q("SELECT * FROM history ORDER BY done_at DESC LIMIT ?", (limit,))
 
-    def in_history(self, url):
-        r = self.q("SELECT file FROM history WHERE url=?", (url,), one=True)
+    def in_history(self, url, mode=None):
+        r = self.q("SELECT file FROM history WHERE url=? AND (? IS NULL OR mode=?)", (url, mode, mode), one=True)
         return bool(r and r["file"] and os.path.exists(r["file"]))
 
     def clear_history(self):
