@@ -1,6 +1,6 @@
 name: tuneget
 base: core24
-version: "1.3.0"
+version: "1.4.0"
 summary: Download YouTube & Spotify — preview, pick quality, done
 description: |
   Tuneget+ downloads YouTube videos and playlists and Spotify playlists
@@ -13,6 +13,10 @@ description: |
   Queue with pause/resume/cancel/retry, SponsorBlock, subtitle picker,
   chapters, trim, filename templates, proxy, search, subscriptions,
   library and a built-in self test. Dark and light themes.
+
+  Terminal: just paste a link - `tuneget.tg <url>` downloads with friendly
+  defaults, `tuneget.tg` alone opens the keyboard dashboard, `tuneget.tg
+  doctor` checks your setup. Arabic labels with `--lang ar`.
 
   Download only content you have the right to download.
 grade: stable
@@ -41,6 +45,16 @@ apps:
       PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/tunegetplus
   tuneget-cli:
     command: bin/tuneget
+    plugs:
+      - network
+      - network-bind
+      - home
+      - removable-media
+    environment:
+      PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/tunegetplus
+
+  tg:
+    command: bin/tg
     plugs:
       - network
       - network-bind

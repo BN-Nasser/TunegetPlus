@@ -421,7 +421,7 @@ class Manager:
             else:
                 o["format"] = f"bv*{h}+ba/b{h}/b" if HAS_FFMPEG else f"b{h}/b"
             if HAS_FFMPEG:
-                o["merge_output_format"] = "mp4"
+                o["merge_output_format"] = j.opts.get("container") or "mp4"
         if HAS_FFMPEG and SETTINGS["embed"]:
             pps.append({"key": "FFmpegMetadata", "add_metadata": True, "add_chapters": bool(SETTINGS["chapters"])})  # chapters shown in players (VLC, mpv, YouTube-style bars)
             if j.mode == "audio" and j.afmt in ("mp3", "m4a", "opus"):

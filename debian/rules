@@ -25,7 +25,9 @@ override_dh_auto_install:
 		'PYTHONPATH=/usr/lib/tunegetplus/vendor:/usr/lib/tunegetplus exec python3 -m tuneget "$$@"' \
 		> debian/tunegetplus/usr/bin/tunegetplus
 	chmod 0755 debian/tunegetplus/usr/bin/tunegetplus
+	ln -sf tunegetplus debian/tunegetplus/usr/bin/tg
 	ln -sf tunegetplus debian/tunegetplus/usr/bin/tuneget
+	ln -sf tunegetplus debian/tunegetplus/usr/bin/tune
 
 override_dh_auto_test:
 	cd tuneget-app && PYTHONPATH=../debian/vendor python3 -m unittest discover -s tests -v

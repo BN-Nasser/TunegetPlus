@@ -1,2 +1,2 @@
 APP_NAME = "Tuneget"   # single place to change the product name
-__version__ = "1.3.0"
+__version__ = "1.4.0"
