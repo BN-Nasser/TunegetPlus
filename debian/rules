@@ -5,7 +5,7 @@ export DH_VERBOSE = 1
 	dh $@
 
 override_dh_auto_build:
-	pip3 install --break-system-packages --target=debian/tunegetplus/usr/lib/tunegetplus/vendor \
+	pip3 install --break-system-packages --target=debian/vendor \
 		-r tuneget-app/requirements.txt
 
 override_dh_auto_install:
@@ -14,6 +14,7 @@ override_dh_auto_install:
 		debian/tunegetplus/usr/share/applications \
 		debian/tunegetplus/usr/share/icons/hicolor/512x512/apps
 	cp -r tuneget-app/tuneget debian/tunegetplus/usr/lib/tunegetplus/
+	cp -r debian/vendor debian/tunegetplus/usr/lib/tunegetplus/vendor
 	install -m 0644 tuneget-app/assets/tuneget.desktop \
 		debian/tunegetplus/usr/share/applications/tunegetplus.desktop
 	sed -i 's|^Exec=.*|Exec=tunegetplus ui|; s|^Icon=.*|Icon=tunegetplus|' \
@@ -27,4 +28,4 @@ override_dh_auto_install:
 	ln -sf tunegetplus debian/tunegetplus/usr/bin/tuneget
 
 override_dh_auto_test:
-	cd tuneget-app && PYTHONPATH=../debian/tunegetplus/usr/lib/tunegetplus/vendor python3 -m unittest discover -s tests -v
+	cd tuneget-app && PYTHONPATH=../debian/vendor python3 -m unittest discover -s tests -v
