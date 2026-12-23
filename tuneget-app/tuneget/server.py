@@ -1,4 +1,4 @@
-import json, os, shutil, subprocess, sys, threading, time, webbrowser
+import json, os, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import APP_NAME, __version__, core, update
 
@@ -48,6 +48,24 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
+        if self.path.startswith("/api/thumb"):
+            # Serve thumbnails through the local server so they always render,
+            # even when the CDN is blocked/slow in the user's browser.
+            u = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("u", [""])[0]
+            host = urllib.parse.urlparse(u).hostname or ""
+            if not (host.endswith(".ytimg.com") or host.endswith(".scdn.co") or host.endswith(".spotifycdn.com")):
+                return self._send(403, {"error": "thumbnail host not allowed"})
+            try:
+                req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    body, ctype = r.read(), r.headers.get_content_type()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers(); self.wfile.write(body); return
+            except Exception as e:
+                return self._send(502, {"error": str(e)[:200]})
         if self.path == "/api/state":
             return self._send(200, {"jobs": MGR.snapshot(), "update": update.STATE})
         if self.path == "/api/config":
@@ -58,8 +76,9 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"items": MGR.store.history()})
         if self.path == "/api/update/check":
             return self._send(200, update.check())
-        if self.path in ("/icon.png", "/favicon.ico"):
-            return self._send(200, open(os.path.join(WEB, "icon.png"), "rb").read(), "image/png")
+        if self.path in ("/icon.svg", "/favicon.ico"):
+            f = os.path.join(WEB, "icon.svg")
+            return self._send(200, open(f, "rb").read() if os.path.exists(f) else b"", "image/svg+xml")
         if self.path == "/api/selftest":
             return self._send(200, ST)
         if self.path == "/api/diagnostics":
@@ -85,7 +104,7 @@ class H(BaseHTTPRequestHandler):
     def _route(self, d):
         p, S = self.path, self._send
         if p == "/api/add":
-            opts = {k: d[k] for k in ("format_id", "subs", "split_chapters", "ratelimit_kbps", "run_at", "force") if d.get(k)}
+            opts = {k: d[k] for k in ("format_id", "subs", "split_chapters", "ratelimit_kbps", "run_at", "force", "sponsorblock", "filename_template", "proxy", "concurrent_fragments", "trim") if d.get(k)}
             return S(200, MGR.add(d.get("urls") or [], d.get("mode", "video"), d.get("quality", "best"), d.get("afmt", "mp3"),
                                   str(d.get("bitrate", "192")), d.get("outdir") or None, **opts))
         if p == "/api/update/download":
@@ -125,7 +144,7 @@ class H(BaseHTTPRequestHandler):
             return S(200, {"items": core.search_youtube(d["q"])})
         if p == "/api/import":
             urls, res = core.parse_import_list(d.get("content", ""))
-            opts = {k: d[k] for k in ("run_at", "ratelimit_kbps") if d.get(k)}
+            opts = {k: d[k] for k in ("run_at", "ratelimit_kbps", "sponsorblock", "filename_template", "proxy", "concurrent_fragments", "trim") if d.get(k)}
             r = MGR.add(urls, d.get("mode", "video"), d.get("quality", "best"), d.get("afmt", "mp3"),
                         str(d.get("bitrate", "192")), d.get("outdir") or None, **opts) if urls else {"added": [], "errors": [], "skipped": []}
             return S(200, {"total": len(res), "queued": len(r["added"]), "invalid": sum(x["status"] == "invalid" for x in res),
@@ -154,7 +173,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/open-folder":
             open_folder(d["path"]); return S(200, {})
         if p == "/api/settings":
-            for k in ("cookies_file", "cookies_browser", "ratelimit", "embed", "chapters", "skip_known"):
+            for k in ("cookies_file", "cookies_browser", "ratelimit", "embed", "chapters", "skip_known", "proxy"):
                 if k in d:
                     core.SETTINGS[k] = d[k] or None if k not in ("embed", "chapters", "skip_known") else bool(d[k])
             return S(200, core.SETTINGS)

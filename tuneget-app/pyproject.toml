@@ -1,7 +1,7 @@
 [project]
 name = "tuneget"
-version = "1.0.4"
-description = "Download YouTube videos/playlists and Spotify playlists, with a web UI and a CLI"
+version = "1.1.0"
+description = "Download YouTube videos/playlists and Spotify playlists, with a premium app window and a full CLI"
 requires-python = ">=3.9"
 dependencies = ["yt-dlp>=2025.1.1", "spotdl>=4.2.0"]
 [project.scripts]
@@ -9,7 +9,7 @@ tuneget = "tuneget.cli:main"
 [tool.setuptools]
 packages = ["tuneget"]
 [tool.setuptools.package-data]
-tuneget = ["web/*.html", "web/*.png"]
+tuneget = ["web/*.html", "web/*.svg"]
 [build-system]
 requires = ["setuptools"]
 build-backend = "setuptools.build_meta"

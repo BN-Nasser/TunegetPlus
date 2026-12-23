@@ -16,8 +16,8 @@ def dim(t): return c(t, "2")
 def red(t): return c(t, "31")
 def green(t): return c(t, "32")
 def yellow(t): return c(t, "33")
-def violet(t): return c(t, "38;5;141")
-def cyan(t): return c(t, "36")
+def violet(t): return c(t, "38;5;214")
+def cyan(t): return c(t, "38;5;250")
 
 
 def fmt_t(s):
@@ -114,6 +114,11 @@ def add_dl_opts(d):
     d.add_argument("--no-chapters", action="store_true", help="do not embed chapter markers (embedded by default)")
     d.add_argument("--no-embed", action="store_true", help="do not embed thumbnail and tags")
     d.add_argument("--limit", type=int, default=None, metavar="KB/S", help="speed limit in KB/s")
+    d.add_argument("--sponsorblock", choices=["remove", "mark"], default=None, help="SponsorBlock: remove or mark sponsor segments")
+    d.add_argument("--template", default=None, metavar="TMPL", help="output filename template, e.g. '%(uploader)s - %(title)s'")
+    d.add_argument("--proxy", default=None, metavar="URL", help="proxy URL, e.g. socks5://127.0.0.1:1080")
+    d.add_argument("--fragments", type=int, default=None, metavar="N", help="concurrent fragment downloads (1-16)")
+    d.add_argument("--trim", default=None, metavar="START-END", help="download only a section, e.g. 01:30-04:00")
     d.add_argument("--again", action="store_true", help="download even if already in history")
     add_common(d)
 
@@ -130,8 +135,9 @@ def build_parser():
     d.add_argument("--format-id", default=None, help="exact format id from 'tuneget info'")
     d.add_argument("--at", default=None, metavar="TIME", help='start later: "2026-12-01 03:00" or "03:00". Keep this window open.')
     d.add_argument("-y", "--yes", action="store_true", help="skip the preview question")
+    d.add_argument("--json-events", action="store_true", help="emit one JSON object per line (engine contract for other apps)")
     pv = sub.add_parser("preview", help="look at links first: title, video or playlist, item count, chapters")
-    pv.add_argument("urls", nargs="+", metavar="URL"); add_common(pv)
+    pv.add_argument("urls", nargs="+", metavar="URL"); pv.add_argument("--json", action="store_true", help="raw JSON (engine contract)"); add_common(pv)
     an = sub.add_parser("info", help="formats (resolution, fps, codec, size), chapters and subtitle languages")
     an.add_argument("url"); an.add_argument("--json", action="store_true", help="raw JSON"); add_common(an)
     se = sub.add_parser("search", help="search YouTube and print links")
@@ -179,12 +185,18 @@ def cmd_preview(urls):
 
 
 def run_downloads(m, urls, mode, a, opts):
+    je = getattr(a, "json_events", False)
+    def emit(obj):
+        if je:
+            print(json.dumps(obj, ensure_ascii=False), flush=True)
     r = m.add(urls, mode, a.quality, a.format, a.bitrate, a.out, **opts)
-    for u in r.get("skipped", []): print(yellow("↷ ") + "already downloaded, skipped: %s  (use --again to repeat)" % u)
-    for e in r["errors"]: err("%s\n    %s" % (e["url"], e["error"]))
+    emit({"event": "queued", "added": r["added"], "errors": r["errors"], "skipped": r.get("skipped", [])})
+    if not je:
+        for u in r.get("skipped", []): print(yellow("↷ ") + "already downloaded, skipped: %s  (use --again to repeat)" % u)
+        for e in r["errors"]: err("%s\n    %s" % (e["url"], e["error"]))
     if not r["added"]:
         return 1
-    print(green("✓ ") + "%d item(s) queued" % len(r["added"]))
+    if not je: print(green("✓ ") + "%d item(s) queued" % len(r["added"]))
     tty = sys.stdout.isatty()
     last, seen, t0 = 0, {}, time.time()
     try:
@@ -210,9 +222,13 @@ def run_downloads(m, urls, mode, a, opts):
                 last = len(lines); sys.stdout.flush()
             else:
                 for x in s:
-                    if seen.get(x["id"]) != x["state"] and x["state"] in ("downloading", "done", "error"):
-                        seen[x["id"]] = x["state"]
-                        print("[%d/%d] %s: %s" % (done, len(s), x["state"], x["title"]), flush=True)
+                    key = (x["state"], int(x["pct"] // 5))
+                    if seen.get(x["id"]) != key and x["state"] in ("downloading", "processing", "done", "error", "cancelled"):
+                        seen[x["id"]] = key
+                        if je:
+                            emit({"event": "job", **x})
+                        elif x["state"] in ("downloading", "done", "error"):
+                            print("[%d/%d] %s: %s" % (done, len(s), x["state"], x["title"]), flush=True)
             if not busy:
                 break
             time.sleep(0.5)
@@ -220,20 +236,21 @@ def run_downloads(m, urls, mode, a, opts):
         m.cancel()
         print("\n" + yellow("Stopped. Unfinished items were cancelled."))
         return 130
-    print()
+    if not je: print()
     ok = 0
     for x in s:
         if x["state"] == "done":
             ok += 1
-            print(green(" ✓ ") + x["title"] + dim("  → %s" % x["file"]))
+            if not je: print(green(" ✓ ") + x["title"] + dim("  → %s" % x["file"]))
         else:
             e = x["error"] or x["state"]
             if "not a bot" in e: e = "YouTube asked to confirm you are not a bot (see tip below)"
-            print(red(" ✗ ") + "%s: %s" % (x["title"], e[:160]))
+            if not je: print(red(" ✗ ") + "%s: %s" % (x["title"], e[:160]))
+    emit({"event": "finished", "jobs": s})
     total = sum(x["size"] or 0 for x in s if x["state"] == "done")
-    print(bold("\n%d/%d downloaded" % (ok, len(s))) + (dim("  ·  %s  ·  %s  ·  folder: %s" % (fmt_b(total), fmt_t(time.time() - t0), a.out or core.default_dir())) if ok else ""))
-    if tty and ok: sys.stdout.write("\a")
-    if any("not a bot" in (x["error"] or "") for x in s):
+    if not je: print(bold("\n%d/%d downloaded" % (ok, len(s))) + (dim("  ·  %s  ·  %s  ·  folder: %s" % (fmt_b(total), fmt_t(time.time() - t0), a.out or core.default_dir())) if ok else ""))
+    if tty and ok and not je: sys.stdout.write("\a")
+    if not je and any("not a bot" in (x["error"] or "") for x in s):
         print(yellow("Tip: YouTube asked to confirm you are not a bot. Retry with --cookies-from-browser chrome (or --cookies cookies.txt)."))
     return 0 if ok == len(s) else 2
 
@@ -308,7 +325,10 @@ def dispatch(a):
             if r["count"] > 15: print(dim("   ... and %d more" % (r["count"] - 15)))
         return 0
     if a.cmd == "preview":
-        cmd_preview([u for x in a.urls for u in core.split_links(x)]); return 0
+        urls = [u for x in a.urls for u in core.split_links(x)]
+        if a.json:
+            print(json.dumps({"items": core.preview(urls)}, ensure_ascii=False)); return 0
+        cmd_preview(urls); return 0
     if a.cmd == "search":
         for i, x in enumerate(core.search_youtube(" ".join(a.words), a.n), 1):
             print(" %2d. %s  %s\n     %s" % (i, bold(x["title"]), dim("%s · %s" % (fmt_t(x["duration"]) if x["duration"] else "", x["channel"])), cyan(x["url"])))
@@ -331,6 +351,11 @@ def dispatch(a):
     if getattr(a, "format_id", None): opts["format_id"] = a.format_id
     if getattr(a, "again", False): opts["force"] = True
     if getattr(a, "at", None): opts["run_at"] = parse_when(a.at)
+    if getattr(a, "sponsorblock", None): opts["sponsorblock"] = a.sponsorblock
+    if getattr(a, "template", None): opts["filename_template"] = a.template
+    if getattr(a, "proxy", None): opts["proxy"] = a.proxy
+    if getattr(a, "fragments", None): opts["concurrent_fragments"] = a.fragments
+    if getattr(a, "trim", None): opts["trim"] = a.trim
     if a.cmd == "import":
         urls, res = core.parse_import_list(open(a.file, encoding="utf-8").read())
         for r in res:

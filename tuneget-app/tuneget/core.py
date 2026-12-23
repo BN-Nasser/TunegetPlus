@@ -7,7 +7,7 @@ VIDEO_QUALITIES = ["best", "2160", "1440", "1080", "720", "480", "360", "240"]
 AUDIO_FORMATS = ["mp3", "m4a", "opus", "best"]
 AUDIO_BITRATES = ["320", "256", "192", "128"]
 HAS_FFMPEG = shutil.which("ffmpeg") is not None
-SETTINGS = {"cookies_file": None, "cookies_browser": None, "ratelimit": None, "embed": True, "chapters": True, "skip_known": True}  # optional, helps when YouTube asks "confirm you're not a bot"
+SETTINGS = {"cookies_file": None, "cookies_browser": None, "ratelimit": None, "embed": True, "chapters": True, "skip_known": True, "proxy": None}  # optional, helps when YouTube asks "confirm you're not a bot"
 
 
 def default_dir():
@@ -33,7 +33,39 @@ def _base_opts():
         o["cookiefile"] = SETTINGS["cookies_file"]
     if SETTINGS["cookies_browser"]:
         o["cookiesfrombrowser"] = (SETTINGS["cookies_browser"],)
+    if SETTINGS.get("proxy"):
+        o["proxy"] = SETTINGS["proxy"]
     return o
+
+
+def thumb_of(info, size="hqdefault"):
+    """Best thumbnail URL for a video/playlist entry, with a YouTube-id fallback.
+
+    Preview bug fix: flat playlist entries often carry no thumbnail fields at
+    all, so derive i.ytimg.com/vi/<id>/... from the 11-char video id. That is
+    what makes every playlist row show a real thumbnail like YouTube."""
+    if not info:
+        return None
+    th = info.get("thumbnail")
+    if th:
+        return th
+    thumbs = [t for t in (info.get("thumbnails") or []) if t and t.get("url")]
+    if thumbs:
+        return thumbs[-1]["url"]
+    vid = str(info.get("id") or "")
+    if len(vid) == 11 and re.fullmatch(r"[A-Za-z0-9_-]{11}", vid):
+        return "https://i.ytimg.com/vi/%s/%s.jpg" % (vid, size)
+    return None
+
+
+def entry_view(e, i=None):
+    vid = str(e.get("id") or "")
+    url = e.get("url") or e.get("webpage_url") or ""
+    if not url.startswith("http") and len(vid) == 11:
+        url = "https://www.youtube.com/watch?v=" + vid
+    return {"index": i, "id": vid or None, "url": url, "title": e.get("title") or vid,
+            "duration": e.get("duration"), "channel": e.get("channel") or e.get("uploader"),
+            "thumb": thumb_of(e, "mqdefault"), "thumbnail": thumb_of(e, "mqdefault")}
 
 
 def size_label(n):
@@ -66,7 +98,7 @@ def preview(urls):
             return {"url": u, "kind": r["kind"], "title": r["title"], "count": r["count"],
                     "duration": r.get("duration"), "chapters": r.get("chapters", []),
                     "entries": [e.get("title") for e in r.get("entries", [])][:5],
-                    "items": r.get("entries", [])[:200], "thumbnail": r.get("thumbnail"), "uploader": r.get("uploader")}
+                    "items": r.get("entries", [])[:500], "thumbnail": r.get("thumbnail"), "uploader": r.get("uploader")}
         except Exception as e:
             return {"url": u, "error": str(e).replace("ERROR: ", "")[:300]}
     with ThreadPoolExecutor(max_workers=4) as ex:
@@ -86,15 +118,10 @@ def analyze(url):
         info = y.extract_info(url, download=False)
     if info.get("_type") == "playlist" or info.get("entries") is not None:
         es = [e for e in info["entries"] if e]
-        th = info.get("thumbnail") or (info.get("thumbnails") or [{}])[-1].get("url")
-        if not th and es:
-            th = es[0].get("thumbnail") or ((es[0].get("thumbnails") or [{}])[-1].get("url"))
-        if not th and es and es[0].get("id") and len(str(es[0]["id"])) == 11:
-            th = "https://i.ytimg.com/vi/%s/hqdefault.jpg" % es[0]["id"]
+        th = thumb_of(info) or (thumb_of(es[0]) if es else None)
         return {"kind": "playlist", "title": info.get("title") or "Playlist", "count": len(es), "formats": [],
                 "thumbnail": th, "uploader": info.get("uploader") or info.get("channel"),
-                "entries": [{"title": e.get("title") or e.get("id"), "duration": e.get("duration"),
-                             "thumb": (((e.get("thumbnails") or [{}])[-1].get("url")) or ("https://i.ytimg.com/vi/%s/mqdefault.jpg" % e["id"] if len(str(e.get("id") or "")) == 11 else None))} for e in es][:300],
+                "entries": [entry_view(e, i) for i, e in enumerate(es, 1)][:500],
                 "chapters": [], "subtitles": []}
     o.pop("extract_flat")
     with yt_dlp.YoutubeDL(o) as y:
@@ -110,8 +137,8 @@ def analyze(url):
                    f' · {(f.get("vcodec") or "").split(".")[0]} · {size_label(sz)}'})
     fm.sort(key=lambda f: (f["height"] or 0, f["fps"] or 0))
     subs = sorted(set(list((info.get("subtitles") or {}).keys()) + list((info.get("automatic_captions") or {}).keys())))
-    return {"kind": "video", "title": info.get("title"), "duration": info.get("duration"), "count": 1,
-            "uploader": info.get("uploader"), "thumbnail": info.get("thumbnail"), "formats": fm, "entries": [],
+    return {"kind": "video", "id": info.get("id"), "url": info.get("webpage_url") or url, "title": info.get("title"), "duration": info.get("duration"), "count": 1,
+            "uploader": info.get("uploader"), "thumbnail": thumb_of(info), "formats": fm, "entries": [],
             "chapters": [{"title": c.get("title"), "start": c.get("start_time"), "end": c.get("end_time")}
                          for c in info.get("chapters") or []], "subtitles": subs[:60]}
 
@@ -193,7 +220,8 @@ class Job:
         return {"id": self.id, "title": self.title, "group": self.group, "state": self.state,
                 "pct": round(self.pct, 1), "speed": self.speed, "eta": self.eta,
                 "elapsed": el, "size": self.size, "error": self.error, "file": self.file,
-                "mode": self.mode, "run_at": self.opts.get("run_at"), "format_id": self.opts.get("format_id")}
+                "mode": self.mode, "quality": self.quality, "afmt": self.afmt, "outdir": self.outdir,
+                "run_at": self.opts.get("run_at"), "format_id": self.opts.get("format_id")}
 
 
 class Cancelled(Exception):
@@ -324,7 +352,27 @@ class Manager:
     def _opts(self, j):
         o = _base_opts()
         os.makedirs(j.outdir, exist_ok=True)
-        o["outtmpl"] = os.path.join(j.outdir, "%(title)s.%(ext)s")
+        tmpl = (j.opts.get("filename_template") or "%(title)s").strip() or "%(title)s"
+        tmpl = tmpl.replace("\\", "_").replace("/", "_").strip(" .") or "%(title)s"  # template names the file, never a path
+        if not tmpl.endswith(".%(ext)s"):
+            tmpl += ".%(ext)s"
+        o["outtmpl"] = os.path.join(j.outdir, tmpl)
+        if j.opts.get("concurrent_fragments"):
+            o["concurrent_fragment_downloads"] = max(1, min(16, int(j.opts["concurrent_fragments"])))
+        if j.opts.get("proxy"):
+            o["proxy"] = j.opts["proxy"]
+        trim = j.opts.get("trim")  # "MM:SS-MM:SS" or "START-END" in seconds
+        if trim:
+            m = re.fullmatch(r"\s*([0-9:]+)\s*-\s*([0-9:]+)\s*", str(trim))
+            if m:
+                def _sec(x):
+                    parts = [int(v) for v in x.split(":")]
+                    t = 0
+                    for v in parts:
+                        t = t * 60 + v
+                    return t
+                o["download_ranges"] = lambda info, ydl, a=_sec(m.group(1)), b=_sec(m.group(2)): [{"start_time": a, "end_time": b}]
+                o["force_keyframes_at_cuts"] = True
         o["noplaylist"] = True
         o["continuedl"] = True
         rl = j.opts.get("ratelimit_kbps") or SETTINGS["ratelimit"]
@@ -357,10 +405,17 @@ class Manager:
             o.update(writesubtitles=True, writeautomaticsub=True, subtitleslangs=list(subs))
             if HAS_FFMPEG and j.mode == "video":
                 pps.append({"key": "FFmpegEmbedSubtitle"})
+        sb = j.opts.get("sponsorblock")  # "remove" | "mark"
+        if sb in ("remove", "mark"):
+            cats = j.opts.get("sponsorblock_categories") or ["sponsor", "selfpromo", "interaction"]
+            pps.append({"key": "SponsorBlock", "categories": cats, "when": "after_filter"})
+            pps.append({"key": "ModifyChapters", "remove_sponsor_segments": cats if sb == "remove" else [],
+                        "sponsorblock_chapter_title": "[SponsorBlock]: %(category_names)l"})
         if j.opts.get("split_chapters") and HAS_FFMPEG:
             pps.append({"key": "FFmpegSplitChapters", "force_keyframes": False})
-            o["outtmpl"] = {"default": os.path.join(j.outdir, "%(title)s.%(ext)s"),
-                            "chapter": os.path.join(j.outdir, "%(title)s - %(section_number)02d %(section_title)s.%(ext)s")}
+            base = o["outtmpl"][:-len(".%(ext)s")]
+            o["outtmpl"] = {"default": o["outtmpl"],
+                            "chapter": base + " - %(section_number)02d %(section_title)s.%(ext)s"}
         o["postprocessors"] = pps
         o["progress_hooks"] = [self._hook(j)]
         return o
@@ -459,8 +514,7 @@ def search_youtube(query, n=12):
     o.update(extract_flat=True, skip_download=True)
     with yt_dlp.YoutubeDL(o) as y:
         info = y.extract_info(f"ytsearch{n}:{query}", download=False)
-    return [{"title": e.get("title"), "url": e.get("url") or "https://www.youtube.com/watch?v=" + e["id"],
-             "duration": e.get("duration"), "channel": e.get("channel") or e.get("uploader")} for e in info.get("entries", []) if e]
+    return [entry_view(e, i) for i, e in enumerate(info.get("entries", []) or [], 1) if e]
 
 
 class Subscriptions:

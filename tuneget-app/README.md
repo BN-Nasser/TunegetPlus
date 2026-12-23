@@ -1,129 +1,72 @@
-<p align="center"><img src="assets/tuneget-icon-512.png" width="120" alt="Tuneget"></p>
+<p align="center"><img src="tuneget-app/assets/tuneget-icon-512.png" width="112" alt="Tuneget"></p>
 <h1 align="center">Tuneget</h1>
-<p align="center"><b>YouTube and Spotify downloader with a premium app window and a full terminal.</b><br>
-Paste links, preview what will be fetched, queue playlists, done.</p>
+<p align="center"><b>Download YouTube videos and playlists, and Spotify playlists — with a proper app window and a full terminal.</b><br>
+Paste links, preview exactly what will be fetched (thumbnails included), pick quality or audio only, choose the folder, done.</p>
 
-<p align="center"><img src="docs/tuneget-demo.gif" width="620" alt="Tuneget in use"></p>
-<p align="center"><sub>Recording of the real UI running here, with simulated queue entries (no real downloads in this recording).</sub></p>
+<p align="center"><img src="tuneget-app/docs/download_dark.png" width="860" alt="Tuneget download screen with playlist preview thumbnails"></p>
 
 ## What you get
 
-- **Videos and playlists**: several links at once, best quality down to 240p, or audio only (mp3, m4a, opus).
-- **Per-link Preview**: press Preview next to any pasted link to see the playlist title, thumbnail, item list and count before anything downloads.
-- **Collapsible playlists in the queue**: each playlist shows its progress on the header, folds smoothly, and remembers it.
-- **Spotify**: tracks, albums, playlists (public), via [spotdl](https://github.com/spotdl/spotify-downloader).
-- **Search, import list, subscriptions** (follow a channel, get new videos), **library**, **health** page and a **self test**.
-- Subtitles, chapter markers, speed limit, schedule for later, Jellyfin/Plex refresh, dark and light theme.
-- One engine for the app window and the terminal.
-
-## Screenshots
-
-Dark and light, from the real UI (queue entries are simulated so the queue has something to show).
+- **Preview that actually previews**: every link shows its real thumbnail; a playlist shows every video as a YouTube-style list — thumbnail, title, channel, duration — with checkboxes, select all/none and range selection (e.g. `1-10`) before anything downloads.
+- **Videos and playlists**: several links at once, best quality down to 240p, exact format table (resolution, fps, codec, size) when you want a specific format, or audio only (mp3, m4a, opus).
+- **Spotify**: tracks, albums and public playlists via [spotdl](https://github.com/spotdl/spotify-downloader).
+- **A queue that behaves**: pause, resume, cancel, retry, schedule for later, collapsible playlist groups, speed limit, concurrent fragments, and the queue survives restarts. Already-downloaded items are skipped.
+- **The extras competitors charge for**: SponsorBlock (remove or mark), subtitle language picker with embedding, chapter markers or split-by-chapter files, trim a section (`01:30-04:00`), filename templates, proxy support, browser-cookies import for bot checks, drag-and-drop links, clipboard link detection, completion notifications, Jellyfin/Plex library refresh.
+- **Search, import list, subscriptions** (follow a channel, get new videos), **library**, **health** page and a real **self test**.
+- **One engine** for the app window, the terminal, and other apps — see [ENGINE.md](tuneget-app/ENGINE.md) for the JSON contract Rukn uses.
+- Dark and light themes, keyboard friendly (`Ctrl+Enter` previews, `Alt+1…4` switches sections).
 
 | Dark | Light |
 |---|---|
-| <img src="docs/link_dark.png"> | <img src="docs/link_light.png"> |
-| <img src="docs/preview_dark.png"> | <img src="docs/preview_light.png"> |
-| <img src="docs/groups_dark.png"> | <img src="docs/groups_light.png"> |
-| <img src="docs/search_dark.png"> | <img src="docs/search_light.png"> |
-| <img src="docs/spotify_dark.png"> | <img src="docs/spotify_light.png"> |
-| <img src="docs/import_dark.png"> | <img src="docs/import_light.png"> |
-| <img src="docs/subs_dark.png"> | <img src="docs/subs_light.png"> |
-| <img src="docs/lib_dark.png"> | <img src="docs/lib_light.png"> |
-| <img src="docs/health_dark.png"> | <img src="docs/health_light.png"> |
+| <img src="tuneget-app/docs/download_dark.png"> | <img src="tuneget-app/docs/download_light.png"> |
+| <img src="tuneget-app/docs/preview_dark.png"> | <img src="tuneget-app/docs/library_dark.png"> |
 
 ## Install
 
-Tuneget needs **ffmpeg** (for mp3, merging, subtitles, chapters). Python 3.9+ is needed for every route except the ready-made exe.
+Tuneget needs **ffmpeg** (mp3 conversion, merging, subtitles, chapters). Python 3.9+ is needed for every route except the ready-made executable.
 
 ### A. Windows or Linux program (no Python)
-Open the **Releases** page of this repository and download `tuneget.exe` (Windows) or `tuneget` (Linux). These files are built by GitHub Actions on every release.
-While the repository is private, you must be signed in to GitHub with the owner account to see and download them.
+Open the **Releases** page and download `tuneget.exe` (Windows) or `tuneget` (Linux), built by GitHub Actions.
 
-### B. One command with pip (needs Python)
+### B. One command with pip
 ```
-pip install "git+https://github.com/BN-Nasser/Tuneget.git#subdirectory=tuneget-app"
+pip install "git+https://github.com/BN-Nasser/TunegetPlus.git#subdirectory=tuneget-app"
 tuneget ui
 ```
-- **Repository public**: this works for anyone.
-- **Repository private**: pip needs GitHub credentials, for example a token in the URL or a configured git credential helper. Without them it fails with "repository not found".
 
 ### C. From a downloaded folder
-Download the code as ZIP (Code, Download ZIP), unpack, open `tuneget-app`, then:
-- Windows: double-click `run.bat`
-- Linux/macOS: `./run.sh`
-- or `pip install .` then `tuneget ui`
+Download the code as ZIP, unpack, open `tuneget-app`, then `run.bat` (Windows), `./run.sh` (Linux/macOS) or `pip install .` then `tuneget ui`.
 
-### Install ffmpeg
-Windows: `winget install ffmpeg` · macOS: `brew install ffmpeg` · Debian/Ubuntu: `sudo apt install ffmpeg`
+Install ffmpeg: Windows `winget install ffmpeg` · macOS `brew install ffmpeg` · Debian/Ubuntu `sudo apt install ffmpeg`.
 
 ## Check it works on your machine
-
 ```
 tuneget selftest
 ```
-(or Health tab, Run self test). It downloads a tiny public video, a 2-item playlist (first seconds only), extracts an mp3, fetches a subtitle, checks chapter embedding with ffmpeg, and reads and downloads a Spotify track. Each line says PASS, FAIL or SKIP with the reason. If YouTube answers with a bot check, the report tells you to use cookies (see below).
+Downloads a tiny public video, a 2-item playlist, an mp3, a subtitle, checks chapter embedding and a Spotify track. Every line says PASS, FAIL or SKIP with the reason. If YouTube answers with a bot check, it tells you to use cookies (`--cookies-from-browser chrome`).
 
-## Terminal: every command
-
-Run `tuneget` with no arguments for a menu. Add `--help` to any command. On Windows use `tuneget.exe`.
+## Terminal
+Run `tuneget` with no arguments for the menu; `--help` works on every command.
 
 | Command | What it does |
 |---|---|
-| `tuneget get URL [URL...]` | Download videos, playlists, Spotify links. Several at once. A bare 11-character YouTube id works too. With several links it shows the preview and asks first (`-y` skips). |
-| `tuneget preview URL [URL...]` | Title, video or playlist, item count, duration, chapters. Downloads nothing. |
-| `tuneget info URL [--json]` | Exact formats (id, resolution, fps, codec, size), chapters, subtitle languages. |
-| `tuneget search WORDS [-n 10]` | Search YouTube and print links. |
-| `tuneget import FILE` | Download every link in a text file (lines starting with `#` are ignored). Same options as `get`. |
-| `tuneget history [-n 30] [--clear]` | List downloaded items or clear the list. |
-| `tuneget subs add URL [--every MIN] [-a] [-q] [-f]` | Follow a channel or playlist. Existing videos count as seen. |
-| `tuneget subs list / remove ID / check [ID] / watch` | List, stop following, check now, or keep checking (leave the window open). |
-| `tuneget selftest` | Real checks on this computer with PASS/FAIL and reasons. |
-| `tuneget health` | Checks yt-dlp, ffmpeg, node, spotdl, NVENC, VAAPI. |
-| `tuneget media-refresh jellyfin\|plex` | Ask your media server to rescan (env `JELLYFIN_URL`+`JELLYFIN_TOKEN` or `PLEX_URL`+`PLEX_TOKEN`). |
-| `tuneget ui [--port 8765] [--no-open]` | Open the app window. |
+| `tuneget get URL [URL...]` | Download videos, playlists, Spotify links. `-q 1080`, `-a -f mp3 -b 320`, `-o FOLDER`, `--sponsorblock remove`, `--trim 01:30-04:00`, `--template`, `--proxy`, `--json-events` |
+| `tuneget preview URL [URL...]` | Title, kind, item count, chapters — `--json` for apps |
+| `tuneget info URL [--json]` | Exact formats, chapters, subtitle languages |
+| `tuneget search WORDS [-n 10]` | Search YouTube |
+| `tuneget import FILE` | Download every link in a text file |
+| `tuneget history` / `subs …` / `health` / `selftest` / `ui` | Library, subscriptions, diagnostics, self test, app window |
 
-Options for `get` and `import`:
-
-| Option | Meaning |
-|---|---|
-| `-a`, `-f mp3/m4a/opus/best`, `-b 128/192/256/320` | Audio only, audio format, mp3 bitrate |
-| `-q best/2160/1440/1080/720/480/360/240` | Video quality |
-| `--format-id ID` | Exact format from `tuneget info` (get only) |
-| `-o FOLDER`, `-j N` | Output folder, parallel downloads |
-| `--subs en,ar` | Embed subtitles |
-| `--split-chapters` | One file per chapter |
-| `--no-chapters` | Do not embed chapter markers (embedded by default) |
-| `--no-embed` | No embedded thumbnail and tags |
-| `--limit KB/S` | Speed limit |
-| `--at "2026-12-01 03:00"` or `--at 03:00` | Start later (get only). Keep the window open. |
-| `--again` | Download even if already in history |
-| `--cookies FILE`, `--cookies-from-browser chrome` | When YouTube says "confirm you are not a bot" |
-| `-y` | Skip the preview question (get only) |
-
+## Development
 ```
-tuneget get "https://youtube.com/playlist?list=..." "https://open.spotify.com/playlist/..." -a -f mp3 -b 320 -o ~/Music
-tuneget get LINK1 LINK2 -q 1080 --subs en --limit 2000
-tuneget preview LINK1 LINK2
-tuneget get LINK --cookies-from-browser chrome
+cd tuneget-app
+pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python -m tuneget ui
 ```
-Live progress shows one line per item (bar, percent, speed, elapsed, time left) plus an overall bar. Ctrl+C cancels what is left.
+Branches: work lands on `development`, CI (tests + Windows/Linux builds) must be green, then it merges to `main`. Releases are tag-driven.
 
-## YouTube "confirm you are not a bot"
-Servers, VPNs and some home networks get this check. Use `--cookies-from-browser chrome` (while logged in to YouTube in that browser) or `--cookies cookies.txt`, or enter it on the Health tab.
+The older Electron experiment under `apps/` and `legacy/` is kept for reference; the shipped program is `tuneget-app/`.
 
-## What is tested (honest status)
-
-| Area | Status |
-|---|---|
-| Terminal commands, live progress, audio mp3 and video with subtitles, history, import, schedule, subscriptions, search, info, Ctrl+C cancel | Tested on Linux |
-| App window: link rows, per-link preview, collapsible playlists, tabs, dark/light, Ctrl+Enter, .txt drop | Tested on Linux in headless Chrome |
-| Chapter embedding | Tested with ffmpeg on a generated video |
-| `pip install` of this folder | Tested on Linux |
-| Windows exe | Built by GitHub Actions and `--version` runs there. Nothing else tested on Windows |
-| Spotify download, `--split-chapters` on a real video, cookies from a real browser, GPU encoders, Jellyfin/Plex | Not tested end to end (the test server is blocked by YouTube's bot check, no GPU, no media server) |
-| Embedded icon in the exe | See release notes |
-
-## Limits
-- Public Spotify playlists only. Spotify audio is protected, so songs are matched and downloaded from YouTube.
-- Only download what you have the right to download.
+## Licence
+MIT — see [LICENSE](LICENSE). Download only content you have the right to download.
