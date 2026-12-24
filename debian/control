@@ -8,8 +8,8 @@ Homepage: https://github.com/BN-Nasser/TunegetPlus
 Rules-Requires-Root: no
 
 Package: tunegetplus
-Architecture: all
-Depends: ${misc:Depends}, python3 (>= 3.9), ffmpeg
+Architecture: amd64
+Depends: ${misc:Depends}, python3.12, ffmpeg
 Description: Download YouTube & Spotify with preview and quality choice
  Tuneget+ downloads YouTube videos and playlists and Spotify playlists
  with a premium app window and a full terminal. Preview thumbnails and

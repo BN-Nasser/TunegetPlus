@@ -70,8 +70,27 @@ parts:
     python-requirements: [requirements.txt]
     stage-packages:
       - ffmpeg
+    prime:
+      - -usr/share/doc/**
+      - -usr/share/man/**
+      - -usr/share/locale/**
+      - -**/__pycache__/**
+      - -lib/python3.12/site-packages/PIL/**
+      - -lib/python3.12/site-packages/pillow.libs/**
+      - -lib/python3.12/site-packages/pymongo/**
+      - -lib/python3.12/site-packages/bson/**
+      - -lib/python3.12/site-packages/gridfs/**
+      - -lib/python3.12/site-packages/redis/**
+      - -lib/python3.12/site-packages/fastapi/**
+      - -lib/python3.12/site-packages/starlette/**
+      - -lib/python3.12/site-packages/uvicorn/**
+      - -lib/python3.12/site-packages/spotdl/web/**
     override-build: |
       craftctl default
+      python3 "$CRAFT_PROJECT_DIR/packaging/prune_vendor.py" \
+        "$CRAFT_PART_INSTALL/lib/python3.12/site-packages" || true
+      find "$CRAFT_PART_INSTALL" -name '__pycache__' -type d -prune -exec rm -rf {} +
+      find "$CRAFT_PART_INSTALL/usr/lib" -name '*.so*' -exec strip --strip-unneeded {} + 2>/dev/null || true
       mkdir -p "$CRAFT_PART_INSTALL/usr/lib/tunegetplus" \
                "$CRAFT_PART_INSTALL/usr/share/applications" \
                "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps"
