@@ -1,0 +1,23 @@
+tunegetplus (1.4.0) noble; urgency=medium
+
+  * Premium Rich terminal: `tg <url>` downloads with friendly defaults
+    (YouTube/Spotify auto-detected), --audio/--video quality, --pick
+    interactive picker, clipboard paste, retry for missing files and
+    unfinished queue, duplicate detection, naming presets, desktop
+    notification, clear errors with next-step hints.
+  * `tg` is the primary command (/usr/bin/tg; tunegetplus/tuneget/tune
+    aliases kept). `tg` alone opens a keyboard dashboard; Arabic labels
+    with --lang ar. rich vendored via requirements.txt.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Wed, 23 Dec 2026 17:30:00 +0200
+
+tunegetplus (1.3.0) noble; urgency=medium
+
+  * Premium UI redesign: 4 focused sections, dark and light themes.
+  * Playlist preview with real thumbnails and per-item selection.
+  * Exact format table, SponsorBlock, subtitles, chapters, trim,
+    filename templates, proxy and concurrent fragments.
+  * JSON engine contract for other apps.
+  * First Debian/Ubuntu package and Snap Store refresh.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Wed, 23 Dec 2026 16:30:00 +0200

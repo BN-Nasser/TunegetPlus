@@ -1,10 +1,12 @@
 [project]
 name = "tuneget"
-version = "1.1.0"
+version = "1.4.0"
 description = "Download YouTube videos/playlists and Spotify playlists, with a premium app window and a full CLI"
 requires-python = ">=3.9"
-dependencies = ["yt-dlp>=2025.1.1", "spotdl>=4.2.0"]
+dependencies = ["yt-dlp>=2025.1.1", "spotdl>=4.2.0", "rich>=13.0"]
 [project.scripts]
+tune = "tuneget.cli:main"
+tg = "tuneget.cli:main"
 tuneget = "tuneget.cli:main"
 [tool.setuptools]
 packages = ["tuneget"]

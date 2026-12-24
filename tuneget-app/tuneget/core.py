@@ -1,13 +1,28 @@
 import os, re, shutil, threading, time, queue, itertools
 import yt_dlp, json, datetime
 from . import spotify
-from .store import Store
+from .store import Store, data_dir
 
 VIDEO_QUALITIES = ["best", "2160", "1440", "1080", "720", "480", "360", "240"]
 AUDIO_FORMATS = ["mp3", "m4a", "opus", "best"]
 AUDIO_BITRATES = ["320", "256", "192", "128"]
 HAS_FFMPEG = shutil.which("ffmpeg") is not None
 SETTINGS = {"cookies_file": None, "cookies_browser": None, "ratelimit": None, "embed": True, "chapters": True, "skip_known": True, "proxy": None}  # optional, helps when YouTube asks "confirm you're not a bot"
+def _settings_path():
+    return os.path.join(data_dir(), "settings.json")
+def load_settings():
+    try:
+        with open(_settings_path(), encoding="utf-8") as f:
+            SETTINGS.update({k: v for k, v in json.load(f).items() if k in SETTINGS})
+    except Exception:
+        pass
+def save_settings():
+    try:
+        with open(_settings_path(), "w", encoding="utf-8") as f:
+            json.dump(SETTINGS, f, ensure_ascii=False)
+    except Exception:
+        pass
+load_settings()
 
 
 def default_dir():
@@ -108,9 +123,21 @@ def preview(urls):
 def analyze(url):
     """Look at a link without downloading: title, formats (res/fps/codec/size), chapters, subtitle languages."""
     if spotify.is_spotify(url):
+        try:
+            f = spotify.preview_fast(url)
+        except Exception:
+            f = None
+        if f and f["entries"]:
+            return {"kind": "spotify", "title": f["name"], "count": len(f["entries"]), "formats": [],
+                    "thumbnail": f.get("thumbnail"),
+                    "duration": sum(e["duration"] or 0 for e in f["entries"]) or None,
+                    "entries": f["entries"][:500], "chapters": [], "subtitles": []}
         i = spotify.read(url)
         return {"kind": "spotify", "title": i["name"], "count": len(i["songs"]), "formats": [],
-                "entries": [{"title": f"{t.artist} - {t.name}"} for t in i["songs"]][:200],
+                "entries": [{"index": n, "title": f"{t.artist} - {t.name}",
+                             "duration": getattr(t, "duration", None),
+                             "thumb": getattr(t, "cover_url", None),
+                             "url": getattr(t, "url", None)} for n, t in enumerate(i["songs"], 1)][:200],
                 "chapters": [], "subtitles": []}
     o = _base_opts()
     o.update(extract_flat="in_playlist", skip_download=True)
@@ -281,7 +308,7 @@ class Manager:
         added, errors, skipped = [], [], []
         for url in [u.strip() for u in urls if u.strip()]:
             try:
-                if SETTINGS["skip_known"] and not opts.get("force") and self.store.in_history(url):
+                if SETTINGS["skip_known"] and not opts.get("force") and self.store.in_history(url, mode):
                     skipped.append(url)
                     continue
                 for j in self._expand(url, mode, quality, afmt, bitrate, outdir, opts):
@@ -394,7 +421,7 @@ class Manager:
             else:
                 o["format"] = f"bv*{h}+ba/b{h}/b" if HAS_FFMPEG else f"b{h}/b"
             if HAS_FFMPEG:
-                o["merge_output_format"] = "mp4"
+                o["merge_output_format"] = j.opts.get("container") or "mp4"
         if HAS_FFMPEG and SETTINGS["embed"]:
             pps.append({"key": "FFmpegMetadata", "add_metadata": True, "add_chapters": bool(SETTINGS["chapters"])})  # chapters shown in players (VLC, mpv, YouTube-style bars)
             if j.mode == "audio" and j.afmt in ("mp3", "m4a", "opus"):

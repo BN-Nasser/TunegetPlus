@@ -45,17 +45,51 @@ tuneget selftest
 ```
 Downloads a tiny public video, a 2-item playlist, an mp3, a subtitle, checks chapter embedding and a Spotify track. Every line says PASS, FAIL or SKIP with the reason. If YouTube answers with a bot check, it tells you to use cookies (`--cookies-from-browser chrome`).
 
-## Terminal
-Run `tuneget` with no arguments for the menu; `--help` works on every command.
+## Terminal — as simple as spotDL, prettier than both
+
+Just paste a link — `tg` is the command (`tuneget` still works too). On a
+terminal, `tg <link>` + Enter opens the smart picker first: video or audio,
+quality with approximate sizes, format (mp4/mkv or mp3/m4a/opus + bitrate),
+output folder — and for a playlist every video with its count, select
+all / a range (`R`, e.g. `1-5,8`) / individual items, then Enter approves
+and the download starts. In a hurry? `-y` skips the picker and downloads
+with sensible defaults. Metadata + cover + chapter markers are embedded,
+files land in `~/Downloads/Tuneget` (changeable in the picker with `o`),
+and Tuneget tells you exactly where each file landed:
+
+```bash
+tg https://www.youtube.com/watch?v=…          # video, best quality
+tg https://open.spotify.com/playlist/…        # Spotify, handled
+tg audio https://youtu.be/…                       # audio only, mp3 (or: tg <url> --audio m4a)
+tg playlist https://youtube.com/playlist?list=…   # whole playlist, preview first
+tg https://youtu.be/… --video 1080             # cap the quality
+tg paste                                       # download the link on your clipboard
+tg                                                  # premium dashboard (keyboard driven)
+```
+
+Already have it? Tuneget says so, with the file path — no silent duplicates.
+Something failed or a file went missing? `tg retry` fetches it again.
+Every error ends with the next step to try, not a stack trace.
 
 | Command | What it does |
 |---|---|
-| `tuneget get URL [URL...]` | Download videos, playlists, Spotify links. `-q 1080`, `-a -f mp3 -b 320`, `-o FOLDER`, `--sponsorblock remove`, `--trim 01:30-04:00`, `--template`, `--proxy`, `--json-events` |
-| `tuneget preview URL [URL...]` | Title, kind, item count, chapters — `--json` for apps |
-| `tuneget info URL [--json]` | Exact formats, chapters, subtitle languages |
-| `tuneget search WORDS [-n 10]` | Search YouTube |
-| `tuneget import FILE` | Download every link in a text file |
-| `tuneget history` / `subs …` / `health` / `selftest` / `ui` | Library, subscriptions, diagnostics, self test, app window |
+| `tg <url>` | Smart picker: video/audio, quality + sizes, format, folder, playlist items (all/range/pick), Enter approves. `-y` skips it; `--audio mp3` / `--video 1080` preselect |
+| `tg paste [-y]` | Detect a YouTube/Spotify link on the clipboard, preview, download |
+| `tg preview <url>` | Title, kind, item count, chapters — `--json` for apps |
+| `tg search words [--pick]` | Search YouTube; `--pick` downloads the number you choose |
+| `tg library` / `history` | What you already have (missing files flagged) |
+| `tg queue` | Unfinished queue saved from the last session |
+| `tg retry` | Re-download missing files + unfinished queue items |
+| `tg doctor` / `health` | ffmpeg, yt-dlp, node, spotdl, GPU, embed defaults |
+| `tg tui` | Dashboard: `↑↓/jk` move · `Enter` open · `d` download · `p` preview · `s` search · `l` library · `h` doctor · `v` paste · `r` retry · `a` عربي/EN · `?` help · `q` quit |
+| `tg get <url> …` | Full power: `--at 03:00` schedule · `--limit 500` KB/s · `--preset clean\|artist-title\|date-title\|channel-title\|numbered` · `--subs en,ar` · `--sponsorblock remove` · `--trim 01:30-04:00` · `--json-events` |
+
+Arabic labels: `tg --lang ar` (or press `a` in the dashboard).
+Note: some terminals don't shape Arabic perfectly — that's a terminal
+limitation; labels still read fine and URLs/numbers stay left-to-right.
+`NO_COLOR=1` or piping output gives clean plain text, no colour codes.
+A desktop notification fires when a download finishes (where the OS
+supports it; `--no-notify` to silence).
 
 ## Development
 ```

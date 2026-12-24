@@ -1,0 +1,20 @@
+Source: tunegetplus
+Section: net
+Priority: optional
+Maintainer: Mohamed Nasser <bn-nasser@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), python3, python3-pip
+Standards-Version: 4.6.2
+Homepage: https://github.com/BN-Nasser/TunegetPlus
+Rules-Requires-Root: no
+
+Package: tunegetplus
+Architecture: amd64
+Depends: ${misc:Depends}, python3.12, ffmpeg
+Description: Download YouTube & Spotify with preview and quality choice
+ Tuneget+ downloads YouTube videos and playlists and Spotify playlists
+ with a premium app window and a full terminal. Preview thumbnails and
+ every playlist item before downloading, pick video quality or audio
+ only (mp3, m4a, opus), choose the folder, and manage a queue with
+ pause/resume, SponsorBlock, subtitles, chapters and trim.
+ .
+ Download only content you have the right to download.

@@ -176,7 +176,7 @@ class H(BaseHTTPRequestHandler):
             for k in ("cookies_file", "cookies_browser", "ratelimit", "embed", "chapters", "skip_known", "proxy"):
                 if k in d:
                     core.SETTINGS[k] = d[k] or None if k not in ("embed", "chapters", "skip_known") else bool(d[k])
-            return S(200, core.SETTINGS)
+            core.save_settings(); return S(200, core.SETTINGS)
         S(404, {"error": "not found"})
 
 

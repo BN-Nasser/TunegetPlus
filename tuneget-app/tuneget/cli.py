@@ -1,78 +1,32 @@
-import argparse, json, os, re, sys, time, datetime
-from . import APP_NAME, __version__, core
+"""Tuneget terminal: spotDL-simple on the surface, full engine underneath.
 
-# ---------- colours (off when piped, or when NO_COLOR is set) ----------
-if os.name == "nt":
-    os.system("")  # turns on ANSI colours in the Windows terminal
-USE_C = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+    tg <url>                      smart picker on a terminal: video/audio,
+                                  quality with sizes, format, folder, items
+                                  (playlist), Enter approves. -y skips it.
+    tg <url> --audio mp3 -y       audio only, no questions · --video 1080
+    tuneget                       premium dashboard (TTY) / help (pipe)
+    tg preview|search|library|queue|retry|paste|doctor|tui|get|ui …
 
+The --json / --json-events engine contract is unchanged byte for byte;
+Rich rendering only ever touches human output, and NO_COLOR / non-TTY
+fall back to plain text with no ANSI codes.
+"""
+import argparse, json, os, re, sys, time, datetime, types
+from . import APP_NAME, __version__, core, term
 
-def c(txt, code):
-    return "\x1b[%sm%s\x1b[0m" % (code, txt) if USE_C else str(txt)
-
-
-def bold(t): return c(t, "1")
-def dim(t): return c(t, "2")
-def red(t): return c(t, "31")
-def green(t): return c(t, "32")
-def yellow(t): return c(t, "33")
-def violet(t): return c(t, "38;5;214")
-def cyan(t): return c(t, "38;5;250")
-
-
-def fmt_t(s):
-    if s is None: return "--:--"
-    s = int(s)
-    return "%d:%02d:%02d" % (s // 3600, s % 3600 // 60, s % 60) if s >= 3600 else "%02d:%02d" % (s // 60, s % 60)
+COMMANDS = ["get", "audio", "playlist", "preview", "info", "search",
+            "import", "history", "library", "queue", "retry", "paste",
+            "subs", "selftest", "health", "doctor", "media-refresh",
+            "ui", "tui"]
 
 
-def fmt_b(n):
-    n = float(n or 0)
-    for u in ("B", "KB", "MB", "GB"):
-        if n < 1024 or u == "GB":
-            return ("%.0f %s" % (n, u)) if u == "B" else ("%.1f %s" % (n, u))
-        n /= 1024
+def err(msg, hint=""):
+    term.print_renderable(term.error_panel(msg, hint), stream=sys.stderr)
 
 
-def bar(p, w=22):
-    f = int(w * max(0, min(100, p)) / 100)
-    return violet("█" * f) + dim("░" * (w - f))
-
-
-def err(msg):
-    print(red("✗ ") + msg, file=sys.stderr)
-
-
-COMMANDS = [
-    ("get URL [URL...]", "download videos, playlists or Spotify links (several at once)"),
-    ("preview URL [URL...]", "look first: title, video/playlist, item count, chapters"),
-    ("info URL", "exact formats (resolution, fps, codec, size), chapters, subtitles"),
-    ("search WORDS", "search YouTube and print links"),
-    ("import FILE", "download every link in a text file (# lines ignored)"),
-    ("history [--clear]", "list or clear downloaded items"),
-    ("subs add|list|remove|check|watch", "follow a channel or playlist, grab new videos"),
-    ("selftest", "run real checks on this computer: PASS/FAIL with reasons"),
-    ("health", "check ffmpeg, yt-dlp, node, spotdl, GPU encoders"),
-    ("media-refresh jellyfin|plex", "ask your media server to rescan"),
-    ("ui", "open the graphical interface in your browser"),
-]
-
-
-def print_menu():
-    print()
-    print(violet("  ♪  ") + bold(APP_NAME) + " " + dim(__version__))
-    print(dim("  Download YouTube videos and playlists, and Spotify playlists, from the terminal."))
-    print(bold("\n  Commands"))
-    for a, b in COMMANDS:
-        print("    " + cyan(("tuneget " + a).ljust(42)) + " " + b)
-    print(bold("\n  Examples"))
-    for e in ("tuneget get https://youtube.com/playlist?list=... -a -f mp3 -b 320",
-              "tuneget get LINK1 LINK2 LINK3 -q 1080 --subs en --limit 2000",
-              "tuneget get https://open.spotify.com/playlist/...",
-              "tuneget preview LINK1 LINK2",
-              'tuneget get LINK --at "2026-12-01 03:00"     (waits in this window)'):
-        print("    " + dim(e))
-    print(dim("\n  Help for any command: tuneget <command> --help\n"))
+def print_menu(lang="en"):
+    term.print_renderable(term.header(__version__, lang))
+    term.print_renderable(term.help_panel(lang))
 
 
 def parse_when(s):
@@ -82,327 +36,755 @@ def parse_when(s):
             if f == "%H:%M":
                 n = datetime.datetime.now()
                 d = n.replace(hour=d.hour, minute=d.minute, second=0, microsecond=0)
-                if d <= n: d += datetime.timedelta(days=1)
+                if d <= n:
+                    d += datetime.timedelta(days=1)
             return d.timestamp()
         except ValueError:
             pass
-    raise SystemExit(red("✗ ") + 'Cannot read time "%s". Use "2026-12-01 03:00" or "03:00".' % s)
+    raise SystemExit('Cannot read time "%s". Use "2026-12-01 03:00" or "03:00".' % s)
 
 
 def apply_settings(a):
     core.SETTINGS["cookies_file"] = getattr(a, "cookies", None)
     core.SETTINGS["cookies_browser"] = getattr(a, "cookies_from_browser", None)
-    if getattr(a, "no_chapters", False): core.SETTINGS["chapters"] = False
-    if getattr(a, "no_embed", False): core.SETTINGS["embed"] = False
-    if getattr(a, "again", False): core.SETTINGS["skip_known"] = False
+    if getattr(a, "no_chapters", False):
+        core.SETTINGS["chapters"] = False
+    if getattr(a, "no_embed", False):
+        core.SETTINGS["embed"] = False
+    if getattr(a, "again", False):
+        core.SETTINGS["skip_known"] = False
 
 
 def add_common(p):
-    p.add_argument("--cookies", default=None, metavar="FILE", help="cookies.txt, when YouTube says 'confirm you are not a bot'")
-    p.add_argument("--cookies-from-browser", default=None, metavar="BROWSER", help="chrome, firefox, edge, brave ...")
+    p.add_argument("--cookies", default=None, metavar="FILE",
+                   help="cookies.txt, when YouTube says 'confirm you are not a bot'")
+    p.add_argument("--cookies-from-browser", default=None, metavar="BROWSER",
+                   help="chrome, firefox, edge, brave ...")
+    p.add_argument("--lang", choices=["en", "ar"], default=argparse.SUPPRESS,
+                   help="label language: en or ar (Arabic)")
 
 
 def add_dl_opts(d):
     d.add_argument("-a", "--audio", action="store_true", help="audio only (default: video)")
-    d.add_argument("-q", "--quality", default="best", help="video: best/2160/1440/1080/720/480/360/240 (default best)")
+    d.add_argument("-q", "--quality", default="best",
+                   help="video: best/2160/1440/1080/720/480/360/240 (default best)")
     d.add_argument("-f", "--format", default="mp3", help="audio: mp3/m4a/opus/best (default mp3)")
     d.add_argument("-b", "--bitrate", default="192", help="mp3 kbps: 128/192/256/320 (default 192)")
     d.add_argument("-o", "--out", default=None, help="output folder (default ~/Downloads/Tuneget)")
     d.add_argument("-j", "--jobs", type=int, default=3, help="parallel downloads (default 3)")
     d.add_argument("--subs", default=None, metavar="LANGS", help="embed subtitles, e.g. en,ar")
-    d.add_argument("--split-chapters", "--chapters", dest="chapters", action="store_true", help="split into one file per chapter")
-    d.add_argument("--no-chapters", action="store_true", help="do not embed chapter markers (embedded by default)")
-    d.add_argument("--no-embed", action="store_true", help="do not embed thumbnail and tags")
+    d.add_argument("--split-chapters", "--chapters", dest="chapters", action="store_true",
+                   help="split into one file per chapter")
+    d.add_argument("--no-chapters", action="store_true",
+                   help="do not embed chapter markers (embedded by default)")
+    d.add_argument("--no-embed", action="store_true",
+                   help="do not embed thumbnail/metadata (embedded by default)")
     d.add_argument("--limit", type=int, default=None, metavar="KB/S", help="speed limit in KB/s")
-    d.add_argument("--sponsorblock", choices=["remove", "mark"], default=None, help="SponsorBlock: remove or mark sponsor segments")
-    d.add_argument("--template", default=None, metavar="TMPL", help="output filename template, e.g. '%(uploader)s - %(title)s'")
+    d.add_argument("--sponsorblock", choices=["remove", "mark"], default=None,
+                   help="SponsorBlock: remove or mark sponsor segments")
+    d.add_argument("--template", default=None, metavar="TMPL",
+                   help="output filename template, e.g. '%%(uploader)s - %%(title)s'")
+    d.add_argument("--preset", choices=sorted(term.PRESETS), default=None,
+                   help="smart naming preset (instead of --template)")
     d.add_argument("--proxy", default=None, metavar="URL", help="proxy URL, e.g. socks5://127.0.0.1:1080")
     d.add_argument("--fragments", type=int, default=None, metavar="N", help="concurrent fragment downloads (1-16)")
     d.add_argument("--trim", default=None, metavar="START-END", help="download only a section, e.g. 01:30-04:00")
     d.add_argument("--again", action="store_true", help="download even if already in history")
+    d.add_argument("--pick", action="store_true",
+                   help="interactive picker (default on a terminal; -y skips it)")
+    d.add_argument("--no-notify", action="store_true",
+                   help="no desktop notification when finished")
     add_common(d)
 
 
 def build_parser():
-    ap = argparse.ArgumentParser(prog="tuneget", description="%s: download YouTube videos/playlists and Spotify playlists." % APP_NAME,
-                                 epilog="Run 'tuneget' with no arguments for the command menu.")
+    ap = argparse.ArgumentParser(
+        prog="tg",
+        description="%s: download YouTube videos/playlists and Spotify playlists. "
+                    "Simplest: tg <url>  ·  audio: tg audio <url>  ·  (tuneget also works)" % APP_NAME,
+        epilog="Run 'tuneget' with no arguments for the dashboard (terminal) or help (pipe).")
     ap.add_argument("--version", action="version", version="%s %s" % (APP_NAME, __version__))
+    ap.add_argument("--lang", choices=["en", "ar"], default=argparse.SUPPRESS,
+                    help="label language: en or ar (Arabic)")
     sub = ap.add_subparsers(dest="cmd", metavar="command")
-    d = sub.add_parser("get", help="download one or more links (video, playlist, Spotify)",
-                       description="Download videos, whole playlists or Spotify links. Several links at once.")
+    d = sub.add_parser("get", help="download one or more links (video, playlist, Spotify)")
     d.add_argument("urls", nargs="+", metavar="URL")
     add_dl_opts(d)
     d.add_argument("--format-id", default=None, help="exact format id from 'tuneget info'")
-    d.add_argument("--at", default=None, metavar="TIME", help='start later: "2026-12-01 03:00" or "03:00". Keep this window open.')
+    d.add_argument("--at", default=None, metavar="TIME",
+                   help='start later: "2026-12-01 03:00" or "03:00". Keep this window open.')
     d.add_argument("-y", "--yes", action="store_true", help="skip the preview question")
-    d.add_argument("--json-events", action="store_true", help="emit one JSON object per line (engine contract for other apps)")
-    pv = sub.add_parser("preview", help="look at links first: title, video or playlist, item count, chapters")
-    pv.add_argument("urls", nargs="+", metavar="URL"); pv.add_argument("--json", action="store_true", help="raw JSON (engine contract)"); add_common(pv)
-    an = sub.add_parser("info", help="formats (resolution, fps, codec, size), chapters and subtitle languages")
-    an.add_argument("url"); an.add_argument("--json", action="store_true", help="raw JSON"); add_common(an)
+    d.add_argument("--json-events", action="store_true",
+                   help="emit one JSON object per line (engine contract for other apps)")
+    au = sub.add_parser("audio", help="audio only: tg audio <url> [-f mp3]")
+    au.add_argument("urls", nargs="+", metavar="URL"); add_dl_opts(au)
+    au.add_argument("-y", "--yes", action="store_true")
+    au.add_argument("--json-events", action="store_true")
+    pl = sub.add_parser("playlist", help="download a whole playlist: tg playlist <url>")
+    pl.add_argument("urls", nargs="+", metavar="URL"); add_dl_opts(pl)
+    pl.add_argument("-y", "--yes", action="store_true")
+    pl.add_argument("--json-events", action="store_true")
+    pv = sub.add_parser("preview", help="look at links first: title, kind, item count, chapters")
+    pv.add_argument("urls", nargs="+", metavar="URL")
+    pv.add_argument("--json", action="store_true", help="raw JSON (engine contract)")
+    add_common(pv)
+    an = sub.add_parser("info", help="formats, chapters and subtitle languages")
+    an.add_argument("url"); an.add_argument("--json", action="store_true", help="raw JSON")
+    add_common(an)
     se = sub.add_parser("search", help="search YouTube and print links")
-    se.add_argument("words", nargs="+"); se.add_argument("-n", type=int, default=10, help="how many results"); add_common(se)
-    im = sub.add_parser("import", help="download every link in a text file (lines starting with # are ignored)")
+    se.add_argument("words", nargs="+"); se.add_argument("-n", type=int, default=10)
+    se.add_argument("--json", action="store_true", help="raw JSON")
+    se.add_argument("--pick", action="store_true", help="pick a result number to download")
+    add_common(se)
+    im = sub.add_parser("import", help="download every link in a text file")
     im.add_argument("file"); add_dl_opts(im)
-    h = sub.add_parser("history", help="list downloaded items (or clear the list)")
-    h.add_argument("--clear", action="store_true"); h.add_argument("-n", type=int, default=30, help="how many to show")
+    for name, help_ in (("history", "list downloaded items (or clear)"),
+                        ("library", "your downloaded library (= history)")):
+        h = sub.add_parser(name, help=help_)
+        h.add_argument("--clear", action="store_true")
+        h.add_argument("-n", type=int, default=30, help="how many to show")
+        h.add_argument("--json", action="store_true", help="raw JSON")
+        add_common(h)
+    q = sub.add_parser("queue", help="unfinished queue saved from the last session")
+    q.add_argument("--json", action="store_true", help="raw JSON"); add_common(q)
+    rt = sub.add_parser("retry", help="re-download missing files and unfinished queue items")
+    add_dl_opts(rt)
+    pa = sub.add_parser("paste", help="download the YouTube/Spotify link on your clipboard")
+    add_dl_opts(pa)
+    pa.add_argument("-y", "--yes", action="store_true", help="skip the confirmation")
     s = sub.add_parser("subs", help="follow a channel or playlist and download new videos")
     ss = s.add_subparsers(dest="sub_cmd", metavar="action")
-    sa = ss.add_parser("add", help="follow a link (existing videos count as already seen)")
-    sa.add_argument("url"); sa.add_argument("--every", type=int, default=60, metavar="MIN", help="check interval in minutes (default 60)")
-    sa.add_argument("-a", "--audio", action="store_true"); sa.add_argument("-q", "--quality", default="best")
+    sa = ss.add_parser("add", help="follow a link")
+    sa.add_argument("url"); sa.add_argument("--every", type=int, default=60, metavar="MIN")
+    sa.add_argument("-a", "--audio", action="store_true")
+    sa.add_argument("-q", "--quality", default="best")
     sa.add_argument("-f", "--format", default="mp3"); add_common(sa)
     ss.add_parser("list", help="show what you follow")
     sr = ss.add_parser("remove", help="stop following"); sr.add_argument("id", type=int)
-    sc = ss.add_parser("check", help="check now and download anything new"); sc.add_argument("id", type=int, nargs="?"); add_common(sc)
-    sw = ss.add_parser("watch", help="keep checking on schedule (leave this window open)"); add_common(sw)
-    sub.add_parser("selftest", help="download a tiny public video, a 2-item playlist, audio, subtitle and a Spotify track and report PASS/FAIL")
-    sub.add_parser("health", help="check ffmpeg, yt-dlp, node, spotdl and GPU encoders")
-    mr = sub.add_parser("media-refresh", help="ask Jellyfin or Plex to rescan (env JELLYFIN_URL/JELLYFIN_TOKEN or PLEX_URL/PLEX_TOKEN)")
+    sc = ss.add_parser("check", help="check now and download anything new")
+    sc.add_argument("id", type=int, nargs="?"); add_common(sc)
+    sw = ss.add_parser("watch", help="keep checking on schedule"); add_common(sw)
+    sub.add_parser("selftest", help="real checks on this computer: PASS/FAIL with reasons")
+    for name in ("health", "doctor"):
+        hd = sub.add_parser(name, help="check ffmpeg, yt-dlp, node, spotdl, GPU encoders")
+        hd.add_argument("--json", action="store_true", help="raw JSON"); add_common(hd)
+    mr = sub.add_parser("media-refresh", help="ask Jellyfin or Plex to rescan")
     mr.add_argument("kind", choices=["jellyfin", "plex"])
     u = sub.add_parser("ui", help="open the graphical interface in your browser")
     u.add_argument("--port", type=int, default=8765); u.add_argument("--no-open", action="store_true")
+    tu = sub.add_parser("tui", help="premium terminal dashboard (keyboard driven)")
+    add_common(tu)
     return ap
 
 
-# ---------- commands ----------
-def cmd_preview(urls):
-    print(dim("Reading %d link(s)..." % len(urls)))
+def build_bare_parser():
+    """`tuneget <url> [--audio mp3|--video 1080] …` — the spotDL-simple form."""
+    ap = argparse.ArgumentParser(
+        prog="tg",
+        description="Download a YouTube or Spotify link with friendly defaults.")
+    ap.add_argument("urls", nargs="+", metavar="URL")
+    ap.add_argument("--audio", nargs="?", const="mp3", default=None,
+                    metavar="FORMAT", help="audio only: mp3 (default), m4a, opus")
+    ap.add_argument("--video", nargs="?", const="best", default=None,
+                    metavar="QUALITY", help="video quality: best (default), 1080, 720 …")
+    ap.add_argument("-q", "--quality", default=None)
+    ap.add_argument("-f", "--format", default=None)
+    ap.add_argument("-b", "--bitrate", default="192")
+    ap.add_argument("-o", "--out", default=None, help="output folder")
+    ap.add_argument("-j", "--jobs", type=int, default=3)
+    ap.add_argument("--subs", default=None, metavar="LANGS")
+    ap.add_argument("--chapters", action="store_true", help="split into one file per chapter")
+    ap.add_argument("--no-chapters", action="store_true")
+    ap.add_argument("--no-embed", action="store_true")
+    ap.add_argument("--limit", type=int, default=None, metavar="KB/S")
+    ap.add_argument("--at", default=None, metavar="TIME", help="schedule, e.g. 03:00")
+    ap.add_argument("--preset", choices=sorted(term.PRESETS), default=None)
+    ap.add_argument("--template", default=None)
+    ap.add_argument("--sponsorblock", choices=["remove", "mark"], default=None)
+    ap.add_argument("--proxy", default=None)
+    ap.add_argument("--fragments", type=int, default=None)
+    ap.add_argument("--trim", default=None)
+    ap.add_argument("--again", action="store_true")
+    ap.add_argument("--pick", action="store_true",
+                    help="interactive picker (default on a terminal; -y skips)")
+    ap.add_argument("--no-notify", action="store_true")
+    ap.add_argument("-y", "--yes", action="store_true")
+    ap.add_argument("--json-events", action="store_true")
+    add_common(ap)
+    return ap
+
+
+def looks_like_url(arg):
+    a = arg or ""
+    return ("://" in a or a.startswith(("www.", "open.spotify.com/",
+                                       "youtube.com/", "youtu.be/"))
+            or bool(re.fullmatch(r"[A-Za-z0-9_-]{11}", a)))
+
+
+# ------------------------------------------------------------------ commands
+def cmd_preview(urls, lang="en"):
     items = core.preview(urls)
-    tot = 0
-    for i, x in enumerate(items, 1):
-        if x.get("error"):
-            print(" %d. %s  %s\n      %s" % (i, red("✗ cannot read"), x["url"], dim(x["error"]))); continue
-        n = x.get("count") or 1
-        tot += n
-        kind = x["kind"] if x["kind"] == "video" else "%s · %d items" % (x["kind"], n)
-        extra = (" · " + fmt_t(x["duration"]) if x.get("duration") else "") + (" · %d chapters" % len(x["chapters"]) if x.get("chapters") else "")
-        print(" %d. %s\n      %s%s" % (i, bold(x["title"]), cyan(kind), dim(extra)))
+    term.print_renderable(term.preview_table(items, lang))
+    for x in items:
         for ch in (x.get("chapters") or [])[:8]:
-            print(dim("        %s  %s" % (fmt_t(ch["start"]), ch["title"])))
-    print(bold("\n %d link(s), %d item(s)" % (len(items), tot)))
+            print("    %s  %s" % (term.fmt_t(ch["start"]), ch["title"]))
+        if x.get("error"):
+            err("%s — %s" % (x["url"], x["error"]), term.hint_for(x["error"]))
     return items
 
 
-def run_downloads(m, urls, mode, a, opts):
+def _history_file(store, url):
+    try:
+        row = store.q("SELECT file,title FROM history WHERE url=?", (url,), one=True)
+        return row or {}
+    except Exception:
+        return {}
+
+
+def run_downloads(m, urls, mode, a, opts, lang="en", store=None):
     je = getattr(a, "json_events", False)
-    def emit(obj):
+
+    def emit(obj):                                   # engine contract: unchanged
         if je:
             print(json.dumps(obj, ensure_ascii=False), flush=True)
+
     r = m.add(urls, mode, a.quality, a.format, a.bitrate, a.out, **opts)
-    emit({"event": "queued", "added": r["added"], "errors": r["errors"], "skipped": r.get("skipped", [])})
+    emit({"event": "queued", "added": r["added"], "errors": r["errors"],
+          "skipped": r.get("skipped", [])})
     if not je:
-        for u in r.get("skipped", []): print(yellow("↷ ") + "already downloaded, skipped: %s  (use --again to repeat)" % u)
-        for e in r["errors"]: err("%s\n    %s" % (e["url"], e["error"]))
+        for u in r.get("skipped", []):
+            row = _history_file(store, u) if store else {}
+            where = (" → %s" % row["file"]) if row.get("file") else ""
+            print("↷ %s: %s%s  (%s)" % (term.t(lang, "already"),
+                                        row.get("title") or u, where,
+                                        term.t(lang, "again_hint")))
+        for e in r["errors"]:
+            err("%s — %s" % (e["url"], e["error"]), term.hint_for(e["error"]))
     if not r["added"]:
-        return 1
-    if not je: print(green("✓ ") + "%d item(s) queued" % len(r["added"]))
+        # everything already in the library is success, not failure
+        return 0 if r.get("skipped") and not r["errors"] else 1
+    if not je:
+        print("✓ %d item(s) queued · %s · %s" % (
+            len(r["added"]), term.t(lang, "embed_on"),
+            term.t(lang, "chapters_on")))
     tty = sys.stdout.isatty()
-    last, seen, t0 = 0, {}, time.time()
+    seen, t0, s = {}, time.time(), []
+    progress = None if je else term.DownloadProgress(lang)
     try:
+        if progress:
+            progress.__enter__()
         while True:
             s = m.snapshot()
             busy = [x for x in s if x["state"] not in ("done", "error", "cancelled")]
-            done = sum(x["state"] == "done" for x in s)
-            failed = sum(x["state"] in ("error", "cancelled") for x in s)
-            if tty:
-                lines = []
-                act = [x for x in s if x["state"] in ("downloading", "processing")]
-                for x in act[:8]:
-                    st = x["state"]
-                    sp = fmt_b(x["speed"]) + "/s" if x["speed"] and st == "downloading" else ("converting" if st == "processing" else "")
-                    lines.append(" %-34s %s %5.1f%%  %11s  %s · left %s" % (x["title"][:34], bar(x["pct"]), x["pct"], sp, fmt_t(x["elapsed"]), fmt_t(x["eta"])))
-                sched = [x for x in s if x["state"] == "scheduled"]
-                if sched:
-                    lines.append(dim(" %d scheduled for %s" % (len(sched), datetime.datetime.fromtimestamp(min(x["run_at"] for x in sched)).strftime("%Y-%m-%d %H:%M"))))
-                tot = len(s) or 1
-                lines.append(bold(" Overall %d/%d" % (done, len(s))) + " " + bar(100.0 * done / tot, 30) + " " + (red("%d failed" % failed) if failed else "") + dim("  waiting %d" % (len(s) - done - failed - len(act))))
-                if last: sys.stdout.write("\x1b[%dA" % last)
-                for l in lines: sys.stdout.write("\x1b[2K" + l + "\n")
-                last = len(lines); sys.stdout.flush()
-            else:
+            if je and not tty:
+                done = sum(x["state"] == "done" for x in s)
                 for x in s:
                     key = (x["state"], int(x["pct"] // 5))
-                    if seen.get(x["id"]) != key and x["state"] in ("downloading", "processing", "done", "error", "cancelled"):
+                    if seen.get(x["id"]) != key and x["state"] in (
+                            "downloading", "processing", "done", "error", "cancelled"):
                         seen[x["id"]] = key
-                        if je:
-                            emit({"event": "job", **x})
-                        elif x["state"] in ("downloading", "done", "error"):
-                            print("[%d/%d] %s: %s" % (done, len(s), x["state"], x["title"]), flush=True)
+                        emit({"event": "job", **x})
+            elif progress:
+                progress.update(s)
             if not busy:
                 break
-            time.sleep(0.5)
+            time.sleep(0.4)
     except KeyboardInterrupt:
         m.cancel()
-        print("\n" + yellow("Stopped. Unfinished items were cancelled."))
+        print("\nStopped. Unfinished items were cancelled — `tg retry` resumes them.")
         return 130
-    if not je: print()
+    finally:
+        if progress:
+            progress.__exit__()
     ok = 0
     for x in s:
         if x["state"] == "done":
             ok += 1
-            if not je: print(green(" ✓ ") + x["title"] + dim("  → %s" % x["file"]))
-        else:
+            if not je:
+                print(" ✓ %s  → %s" % (x["title"], x["file"]))
+        elif not je:
             e = x["error"] or x["state"]
-            if "not a bot" in e: e = "YouTube asked to confirm you are not a bot (see tip below)"
-            if not je: print(red(" ✗ ") + "%s: %s" % (x["title"], e[:160]))
+            err("%s: %s" % (x["title"], e[:160]), term.hint_for(e))
     emit({"event": "finished", "jobs": s})
     total = sum(x["size"] or 0 for x in s if x["state"] == "done")
-    if not je: print(bold("\n%d/%d downloaded" % (ok, len(s))) + (dim("  ·  %s  ·  %s  ·  folder: %s" % (fmt_b(total), fmt_t(time.time() - t0), a.out or core.default_dir())) if ok else ""))
-    if tty and ok and not je: sys.stdout.write("\a")
-    if not je and any("not a bot" in (x["error"] or "") for x in s):
-        print(yellow("Tip: YouTube asked to confirm you are not a bot. Retry with --cookies-from-browser chrome (or --cookies cookies.txt)."))
+    if not je:
+        print("%d/%d %s%s" % (ok, len(s), term.t(lang, "finished"),
+              ("  ·  %s  ·  %s  ·  %s: %s" % (
+                  term.fmt_b(total), term.fmt_t(time.time() - t0),
+                  term.t(lang, "folder"), a.out or core.default_dir())) if ok else ""))
+        if ok and not getattr(a, "no_notify", False):
+            term.notify("Tuneget", "%d/%d %s" % (ok, len(s), term.t(lang, "finished")))
     return 0 if ok == len(s) else 2
 
 
-def main(argv=None):
-    ap = build_parser()
-    argv = sys.argv[1:] if argv is None else argv
-    if not argv:
-        print_menu()
-        if sys.stdin.isatty() and sys.stdout.isatty():
-            try:
-                if input(bold("  Open the graphical interface now? [Y/n] ")).strip().lower() in ("", "y", "yes"):
-                    from .server import serve
-                    return serve(8765, True)
-            except (EOFError, KeyboardInterrupt):
-                print()
-        return 0
-    a = ap.parse_args(argv)
-    if not a.cmd:
-        print_menu(); return 0
+def dl_opts_from(a):
+    opts = {}
+    if getattr(a, "subs", None):
+        opts["subs"] = a.subs.split(",") if isinstance(a.subs, str) else a.subs
+    if getattr(a, "chapters", False):
+        opts["split_chapters"] = True
+    if getattr(a, "limit", None):
+        opts["ratelimit_kbps"] = a.limit
+    if getattr(a, "format_id", None):
+        opts["format_id"] = a.format_id
+    if getattr(a, "again", False):
+        opts["force"] = True
+    if getattr(a, "at", None):
+        opts["run_at"] = parse_when(a.at) if isinstance(a.at, str) else a.at
+    if getattr(a, "sponsorblock", None):
+        opts["sponsorblock"] = a.sponsorblock
+    template = getattr(a, "template", None) or term.preset_template(
+        getattr(a, "preset", None))
+    if template:
+        opts["filename_template"] = template
+    if getattr(a, "proxy", None):
+        opts["proxy"] = a.proxy
+    if getattr(a, "fragments", None):
+        opts["concurrent_fragments"] = a.fragments
+    if getattr(a, "trim", None):
+        opts["trim"] = a.trim
+    if getattr(a, "container", None):
+        opts["container"] = a.container
+    return opts
+
+
+def start_download(a, urls, mode, lang, pick_default=True):
+    """Shared tail. On a terminal the smart picker is the default:
+    choose video/audio, quality+size, format, folder and items, then
+    Enter approves. `-y`, --json-events or a pipe skip it (scripts/Rukn)."""
+    apply_settings(a)
+    opts = dl_opts_from(a)
+    want_pick = (getattr(a, "pick", False) or pick_default) \
+        and not getattr(a, "yes", False) \
+        and not getattr(a, "json_events", False)
+    if want_pick and sys.stdin.isatty() and sys.stdout.isatty():
+        a._mode_hint = mode
+        picked = cmd_pick(urls, a, lang)
+        if picked is None:
+            print("Cancelled.")
+            return 0
+        urls, mode, opts = picked
+    store = core.Store()
+    m = core.Manager(getattr(a, "jobs", 3), store=store)
+    return run_downloads(m, urls, mode, a, opts, lang, store=store)
+
+
+def cmd_pick(urls, a, lang):
+    """Smart picker: type, quality with sizes, format, folder, items, approve."""
+    from . import tui
+    print("Looking at the link…", flush=True)
+    items = None
+    if len(urls) == 1:
+        try:
+            r = core.analyze(urls[0])       # formats+sizes for a single video
+            items = [{"url": urls[0], "kind": r.get("kind"),
+                      "title": r.get("title"), "count": r.get("count", 1),
+                      "duration": r.get("duration"),
+                      "uploader": r.get("uploader"),
+                      "formats": r.get("formats") or [],
+                      "items": r.get("entries") or []}]
+            if r.get("kind") == "video":
+                items[0]["items"] = [{"title": r.get("title"),
+                                      "url": r.get("url") or urls[0],
+                                      "duration": r.get("duration")}]
+        except Exception:
+            items = None
+    if items is None:
+        items = core.preview(urls)
+    st = tui.State(lang=lang, screen="picker")
+    st.items = tui._picker_rows(items)
+    st.urls = urls
+    tui._picker_meta(st, items)
+    st.folder = getattr(a, "out", None) or core.default_dir()
+    st.selected = set(range(len(st.items)))
+    st.explicit_selection = True
+    st.mode = getattr(a, "_mode_hint", "video") or "video"
+    # preselect whatever the user already typed on the command line
+    q = str(getattr(a, "quality", "best") or "best")
+    for i, (qv, _label, _size) in enumerate(st.quality_options()):
+        if qv == q:
+            st.quality_index = i
+            break
+    if getattr(a, "format", None) in tui.AUDIO_FORMATS:
+        st.audio_index = tui.AUDIO_FORMATS.index(a.format)
+    if str(getattr(a, "bitrate", "192")) in tui.BITRATES:
+        st.bitrate_index = tui.BITRATES.index(str(a.bitrate))
+    if not st.items:
+        err("Nothing pickable in that link.", term.hint_for("unavailable"))
+        return None
+    con = term.make_console()
+    while True:
+        con.clear()
+        con.print(tui.picker_panel(st))
+        action = tui.handle_key(st, tui._read_key())
+        if action == "cancel-picker" or st.screen == "dashboard":
+            return None
+        if action == "range-prompt":
+            raw = input("Select items (all, none, 1-5,8,10-12): ")
+            sel = tui.parse_selection(raw, len(st.items))
+            if sel is None:
+                st.message = "Could not read %r — try 1-5,8 or all." % raw.strip()
+            else:
+                st.selected, st.message = sel, ""
+        elif action == "folder-prompt":
+            raw = input("Output folder [%s]: " % st.folder)
+            if raw.strip():
+                st.folder = os.path.expanduser(raw.strip())
+        elif action == "confirm-download":
+            break
+    o = st.download_opts()
+    a.quality, a.format, a.bitrate = o["quality"], o["format"], o["bitrate"]
+    a.out = o["folder"] or a.out
+    a.container = o["container"]
+    a.subs, a.limit, a.at = o["subs"], o["limit"], o["at"]
+    if not o["chapters"]:
+        core.SETTINGS["chapters"] = False
+    if not o["embed"]:
+        core.SETTINGS["embed"] = False
+    chosen = st.chosen_urls()
+    print("✓ Approved: %d item(s) · %s · %s · %s" % (
+        len(chosen), o["mode"],
+        o["quality"] + "p" if o["mode"] == "video" and o["quality"] != "best"
+        else (o["quality"] if o["mode"] == "video" else o["format"]),
+        a.out))
+    return chosen, o["mode"], dl_opts_from(a)
+
+
+def tui_engine(lang):
+    """Adapter the dashboard drives; download reuses the real Manager."""
+    eng = types.SimpleNamespace(version=__version__, settings=core.SETTINGS)
+    store = core.Store()
     try:
-        return dispatch(a)
+        eng.data_folder = os.path.dirname(
+            store.db.execute("PRAGMA database_list").fetchone()[2])
+    except Exception:
+        eng.data_folder = ""
+
+    def download(urls, opts, progress=None):
+        if not opts.get("chapters", True):
+            core.SETTINGS["chapters"] = False
+        if not opts.get("embed", True):
+            core.SETTINGS["embed"] = False
+        a = types.SimpleNamespace(
+            quality=opts.get("quality", "best"), format=opts.get("format", "mp3"),
+            bitrate=opts.get("bitrate", "192"), out=opts.get("folder"),
+            container=opts.get("container"), subs=opts.get("subs"),
+            limit=opts.get("limit"), at=opts.get("at"), chapters=False,
+            again=False, sponsorblock=None, template=None, preset=None,
+            proxy=None, fragments=None, trim=None, format_id=None,
+            json_events=False, no_notify=False)
+        m = core.Manager(3, store=store)
+        r = m.add(urls, opts.get("mode", "video"), a.quality, a.format,
+                  a.bitrate, a.out, **dl_opts_from(a))
+        while True:
+            snap = m.snapshot()
+            if progress:
+                progress(snap)
+            if not [x for x in snap if x["state"] not in
+                    ("done", "error", "cancelled")]:
+                break
+            time.sleep(0.4)
+        done = sum(x["state"] == "done" for x in snap)
+        if done:
+            term.notify("Tuneget", "%d/%d %s" % (done, len(snap),
+                                                 term.t(lang, "finished")))
+        return snap
+
+    def retry():
+        urls = retry_urls(store)
+        if not urls:
+            return []
+        return download(urls, {"mode": "video"})
+
+    eng.preview = core.preview
+    eng.default_dir = core.default_dir
+    eng.search = core.search_youtube
+    eng.history = lambda n=30: store.history(n)
+    eng.diagnostics = core.diagnostics
+    eng.split_links = core.split_links
+    eng.clipboard_urls = lambda: term.extract_urls(term.read_clipboard())
+    eng.download = download
+    eng.retry = retry
+    eng.queue = store.load_queue
+    return eng
+
+
+def retry_urls(store):
+    """Missing library files + unfinished saved queue, de-duplicated."""
+    urls = []
+    for row in store.history(500):
+        if row.get("file") and not os.path.exists(row["file"]) and row.get("url"):
+            urls.append(row["url"])
+    for spec in store.load_queue():
+        if spec.get("url") and spec["url"] != "spotdl":
+            urls.append(spec["url"])
+    seen, out = set(), []
+    for u in urls:
+        if u not in seen:
+            seen.add(u)
+            out.append(u)
+    return out
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    lang = term.lang_of()
+    # `tuneget` / `tuneget --lang ar`: dashboard on a TTY, help on a pipe.
+    bare_lang = [x for x in argv if x not in ("--lang", "en", "ar")
+                 and not x.startswith("--lang=")]
+    if not bare_lang:
+        for i, x in enumerate(argv):
+            if x == "--lang" and i + 1 < len(argv):
+                lang = term.lang_of(argv[i + 1])
+            elif x.startswith("--lang="):
+                lang = term.lang_of(x.split("=", 1)[1])
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            from . import tui
+            return tui.run_tui(tui_engine(lang), lang)
+        print_menu(lang)
+        return 0
+    try:
+        if argv[0] not in COMMANDS and not argv[0].startswith("-") \
+                and looks_like_url(argv[0]):
+            a = build_bare_parser().parse_args(argv)
+            lang = term.lang_of(getattr(a, "lang", None))
+            a.urls = [u for x in a.urls for u in core.split_links(x)]
+            if a.audio:
+                mode, a.format = "audio", a.format or a.audio
+                a.quality = a.quality or "best"
+            else:
+                mode = "video"
+                a.quality = a.quality or a.video or "best"
+                a.format = a.format or "mp3"
+            a.audio = mode == "audio"
+            return start_download(a, a.urls, mode, lang)
+        ap = build_parser()
+        a = ap.parse_args(argv)
+        lang = term.lang_of(getattr(a, "lang", None))
+        if not a.cmd:
+            print_menu(lang)
+            return 0
+        return dispatch(a, lang)
     except KeyboardInterrupt:
-        print(); return 130
+        print()
+        return 130
+    except SystemExit:
+        raise
     except Exception as e:
-        err(re.sub(r"\x1b\[[0-9;]*m", "", str(e))[:400]); return 1
+        msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e))[:400]
+        err(msg, term.hint_for(msg))
+        return 1
 
 
-def dispatch(a):
+def dispatch(a, lang="en"):
     if a.cmd == "ui":
         from .server import serve
         return serve(a.port, not a.no_open)
+    if a.cmd == "tui":
+        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            print_menu(lang)          # never hang a pipe waiting for keys
+            return 0
+        from . import tui
+        apply_settings(a)
+        return tui.run_tui(tui_engine(lang), lang)
     apply_settings(a)
     if a.cmd == "selftest":
         from . import selftest
-        print(bold("Tuneget self test") + dim("  (real downloads of tiny public files, about 1 to 3 minutes)"))
+        print("Tuneget self test (real downloads of tiny public files)")
         def prog(n, st, m):
             if st != "running":
-                mark = green("PASS") if st == "PASS" else (yellow("SKIP") if st == "SKIP" else red("FAIL"))
-                print(" %s  %-26s %s" % (mark, n, dim(m)))
+                print(" %-4s %-26s %s" % (st, n, m))
         r = selftest.run(prog)
         bad = [x for x in r if x["status"] == "FAIL"]
-        print("\n%d passed, %d skipped, %d failed" % (sum(x["status"] == "PASS" for x in r), sum(x["status"] == "SKIP" for x in r), len(bad)))
+        print("\n%d passed, %d skipped, %d failed" % (
+            sum(x["status"] == "PASS" for x in r),
+            sum(x["status"] == "SKIP" for x in r), len(bad)))
         return 1 if bad else 0
-    if a.cmd == "health":
+    if a.cmd in ("health", "doctor"):
         d = core.diagnostics()
-        def row(n, ok, extra=""): print(" %s %-8s %s" % (green("✓") if ok else red("✗"), n, dim(extra)))
-        row("yt-dlp", d["yt_dlp"], d["yt_dlp"])
-        row("ffmpeg", d["ffmpeg"], "" if d["ffmpeg"] else "install it: needed for mp3, merging, chapters, subtitles")
-        row("node", d["node"], "" if d["node"] else "optional, helps some YouTube links")
-        row("spotdl", d["spotdl"], d["spotdl"] or "needed for Spotify")
-        row("NVENC", d["nvenc"], "NVIDIA encoder"); row("VAAPI", d["vaapi"], "Intel/AMD encoder")
-        print(dim(" Data folder: %s" % os.path.dirname(core.Store().db.execute("PRAGMA database_list").fetchone()[2])))
+        if getattr(a, "json", False):
+            print(json.dumps(d, ensure_ascii=False))
+            return 0 if d["ffmpeg"] else 1
+        folder = ""
+        try:
+            folder = os.path.dirname(
+                core.Store().db.execute("PRAGMA database_list").fetchone()[2])
+        except Exception:
+            pass
+        term.print_renderable(term.doctor_table(d, folder, lang, core.SETTINGS))
+        if not d["ffmpeg"]:
+            err("ffmpeg is missing — downloads that need merging/mp3 will fail.",
+                term.hint_for("ffmpeg"))
         return 0 if d["ffmpeg"] else 1
     if a.cmd == "media-refresh":
-        print(green("✓ ") + core.refresh_media_server(a.kind)["status"]); return 0
+        print("✓ " + core.refresh_media_server(a.kind)["status"])
+        return 0
     if a.cmd == "info":
         r = core.analyze(a.url)
         if a.json:
-            print(json.dumps(r, indent=2, ensure_ascii=False)); return 0
-        print(bold(r["title"]) + dim("  (%s%s%s)" % (r["kind"], ", %d items" % r["count"] if r["count"] > 1 else "", ", " + fmt_t(r["duration"]) if r.get("duration") else "")))
-        if r.get("uploader"): print(dim(" by " + r["uploader"]))
+            print(json.dumps(r, indent=2, ensure_ascii=False))
+            return 0
+        print("%s  (%s%s%s)" % (r["title"], r["kind"],
+              ", %d items" % r["count"] if r["count"] > 1 else "",
+              ", " + term.fmt_t(r["duration"]) if r.get("duration") else ""))
+        if r.get("uploader"):
+            print(" by " + r["uploader"])
         if r["formats"]:
-            print(bold("\n Formats") + dim("   use: tuneget get URL --format-id ID"))
-            for f in r["formats"]: print("   %s %s" % (cyan(f["id"].ljust(12)), f["label"]))
-        if r["chapters"]:
-            print(bold("\n Chapters"))
-            for ch in r["chapters"]: print("   %s  %s" % (fmt_t(ch["start"]), ch["title"]))
-        if r["subtitles"]: print(bold("\n Subtitles ") + ", ".join(r["subtitles"][:30]))
-        if r["kind"] != "video":
-            for e in r["entries"][:15]: print("   • " + str(e["title"]))
-            if r["count"] > 15: print(dim("   ... and %d more" % (r["count"] - 15)))
+            from rich.table import Table
+            tb = Table(title="Formats — use: tuneget get URL --format-id ID",
+                       border_style=term.MUTED, header_style="bold " + term.ACCENT2)
+            tb.add_column("ID", style="bold " + term.ACCENT)
+            tb.add_column("Format")
+            for f in r["formats"]:
+                tb.add_row(str(f["id"]), str(f["label"]))
+            term.print_renderable(tb)
+        for ch in r["chapters"]:
+            print("   %s  %s" % (term.fmt_t(ch["start"]), ch["title"]))
+        if r["subtitles"]:
+            print(" Subtitles: " + ", ".join(r["subtitles"][:30]))
+        for e in r["entries"][:15]:
+            print("   • " + str(e["title"]))
+        if r["count"] > 15:
+            print("   ... and %d more" % (r["count"] - 15))
         return 0
     if a.cmd == "preview":
         urls = [u for x in a.urls for u in core.split_links(x)]
         if a.json:
-            print(json.dumps({"items": core.preview(urls)}, ensure_ascii=False)); return 0
-        cmd_preview(urls); return 0
-    if a.cmd == "search":
-        for i, x in enumerate(core.search_youtube(" ".join(a.words), a.n), 1):
-            print(" %2d. %s  %s\n     %s" % (i, bold(x["title"]), dim("%s · %s" % (fmt_t(x["duration"]) if x["duration"] else "", x["channel"])), cyan(x["url"])))
+            items = core.preview(urls)
+            print(json.dumps({"items": items}, ensure_ascii=False))
+            return 1 if items and all(i.get("error") for i in items) else 0
+        cmd_preview(urls, lang)
         return 0
-    if a.cmd == "history":
+    if a.cmd == "search":
+        rows = core.search_youtube(" ".join(a.words), a.n)
+        if a.json:
+            print(json.dumps({"items": rows}, ensure_ascii=False))
+            return 0
+        term.print_renderable(term.search_table(rows, lang))
+        if a.pick and rows and sys.stdin.isatty():
+            pick = input("Download number (Enter = none): ").strip()
+            if pick.isdigit() and 1 <= int(pick) <= len(rows):
+                ns = types.SimpleNamespace(
+                    quality="best", format="mp3", bitrate="192", out=None,
+                    jobs=3, subs=None, chapters=False, limit=None, at=None,
+                    again=False, sponsorblock=None, template=None, preset=None,
+                    proxy=None, fragments=None, trim=None, format_id=None,
+                    json_events=False, no_notify=False, pick=False,
+                    cookies=None, cookies_from_browser=None,
+                    no_chapters=False, no_embed=False)
+                return start_download(ns, [rows[int(pick) - 1]["url"]],
+                                      "video", lang)
+        return 0
+    if a.cmd in ("history", "library"):
         st = core.Store()
         if a.clear:
-            st.clear_history(); print(green("✓ ") + "history cleared"); return 0
+            st.clear_history()
+            print("✓ history cleared")
+            return 0
         rows = st.history(a.n)
-        if not rows: print(dim("Nothing downloaded yet.")); return 0
-        for r in rows:
-            print(" %s  %s  %s" % (datetime.datetime.fromtimestamp(r["done_at"]).strftime("%Y-%m-%d %H:%M"), bold(r["title"]), dim("%s · %s" % (fmt_b(r["size"]), r["file"]))))
+        if a.json:
+            print(json.dumps({"items": rows}, ensure_ascii=False))
+            return 0
+        term.print_renderable(term.library_table(rows, lang))
+        missing = [r for r in rows if r.get("file") and not os.path.exists(r["file"])]
+        if missing:
+            print("→ %d file(s) missing on disk — `tg retry` fetches them again."
+                  % len(missing))
         return 0
+    if a.cmd == "queue":
+        specs = core.Store().load_queue()
+        if a.json:
+            print(json.dumps({"items": specs}, ensure_ascii=False))
+            return 0
+        jobs = [{"title": s.get("title") or s.get("url"), "state": "queued",
+                 "pct": 0, "speed": 0, "eta": None} for s in specs]
+        term.print_renderable(term.queue_table(jobs, lang))
+        print("Note: Tuneget has no background daemon — this is the unfinished "
+              "queue saved from the last session. `tg retry` resumes it; "
+              "live progress shows in the window that is downloading (or the TUI).")
+        return 0
+    if a.cmd == "retry":
+        store = core.Store()
+        urls = retry_urls(store)
+        if not urls:
+            print("✓ Nothing to retry — library complete, saved queue empty.")
+            return 0
+        print("↻ Retrying %d item(s) (missing files + unfinished queue)…" % len(urls))
+        a.again = True
+        a.pick = False
+        return start_download(a, urls, "audio" if a.audio else "video", lang,
+                              pick_default=False)
+    if a.cmd == "paste":
+        urls = term.extract_urls(term.read_clipboard())
+        if not urls:
+            err("No YouTube/Spotify link on the clipboard.",
+                "Copy a link first, then run `tg paste` — or paste it "
+                "directly: tuneget <url>")
+            return 1
+        return start_download(a, urls, "audio" if a.audio else "video", lang)
     if a.cmd == "subs":
-        return cmd_subs(a)
-    opts = {}
-    if getattr(a, "subs", None): opts["subs"] = a.subs.split(",")
-    if getattr(a, "chapters", False): opts["split_chapters"] = True
-    if getattr(a, "limit", None): opts["ratelimit_kbps"] = a.limit
-    if getattr(a, "format_id", None): opts["format_id"] = a.format_id
-    if getattr(a, "again", False): opts["force"] = True
-    if getattr(a, "at", None): opts["run_at"] = parse_when(a.at)
-    if getattr(a, "sponsorblock", None): opts["sponsorblock"] = a.sponsorblock
-    if getattr(a, "template", None): opts["filename_template"] = a.template
-    if getattr(a, "proxy", None): opts["proxy"] = a.proxy
-    if getattr(a, "fragments", None): opts["concurrent_fragments"] = a.fragments
-    if getattr(a, "trim", None): opts["trim"] = a.trim
+        return cmd_subs(a, lang)
+    # get / audio / playlist / import
+    if a.cmd == "audio":
+        a.audio = True
     if a.cmd == "import":
         urls, res = core.parse_import_list(open(a.file, encoding="utf-8").read())
         for r in res:
-            if r["status"] == "invalid": print(yellow("! ") + "line %s: %s" % (r["line"], r["message"]), file=sys.stderr)
+            if r["status"] == "invalid":
+                print("! line %s: %s" % (r["line"], r["message"]), file=sys.stderr)
         a.urls = urls
     else:
         a.urls = [u for x in a.urls for u in core.split_links(x)]
     if not a.urls:
-        err("no links found"); return 1
-    if a.cmd == "get" and sys.stdout.isatty() and sys.stdin.isatty() and not a.yes and len(a.urls) > 1:
-        items = cmd_preview(a.urls)
-        if input(bold("\n Download these? [Y/n] ")).strip().lower() not in ("", "y", "yes"):
-            print(dim("Cancelled.")); return 0
-        a.urls = [x["url"] for x in items if not x.get("error")]
-    m = core.Manager(a.jobs, store=core.Store())
-    return run_downloads(m, a.urls, "audio" if a.audio else "video", a, opts)
+        err("no links found", "Try: tg <url>  or  tg paste")
+        return 1
+    return start_download(a, a.urls, "audio" if a.audio else "video", lang,
+                          pick_default=(a.cmd != "import"))
 
 
-def cmd_subs(a):
+def cmd_subs(a, lang="en"):
     st = core.Store()
     m = core.Manager(3, store=st)
     sb = core.Subscriptions(m)
     if a.sub_cmd == "add":
-        r = sb.add(a.url, a.every * 60, "audio" if a.audio else "video", a.quality, a.format)
-        print(green("✓ ") + "following %s. New videos are downloaded when you run 'tuneget subs check' or keep 'tuneget subs watch' open." % bold(r["title"]))
+        r = sb.add(a.url, a.every * 60, "audio" if a.audio else "video",
+                   a.quality, a.format)
+        print("✓ following %s. New videos download on 'tuneget subs check' "
+              "or while 'tuneget subs watch' stays open." % r["title"])
         return 0
     if a.sub_cmd == "list" or not a.sub_cmd:
         rows = sb.list()
-        if not rows: print(dim("You follow nothing yet. Try: tuneget subs add URL")); return 0
+        if not rows:
+            print("You follow nothing yet. Try: tuneget subs add URL")
+            return 0
         for r in rows:
-            lc = datetime.datetime.fromtimestamp(r["last_check"]).strftime("%Y-%m-%d %H:%M") if r["last_check"] else "never"
-            print(" %s %s  %s\n      %s" % (cyan(str(r["id"]).ljust(3)), bold(r["title"]), dim("every %d min · last check %s" % (r["interval"] // 60, lc)), dim(r["url"])))
+            lc = datetime.datetime.fromtimestamp(r["last_check"]).strftime(
+                "%Y-%m-%d %H:%M") if r["last_check"] else "never"
+            print(" %s %s  every %d min · last check %s\n      %s" % (
+                r["id"], r["title"], r["interval"] // 60, lc, r["url"]))
         return 0
     if a.sub_cmd == "remove":
-        sb.remove(a.id); print(green("✓ ") + "removed"); return 0
+        sb.remove(a.id)
+        print("✓ removed")
+        return 0
     if a.sub_cmd == "check":
         tot = 0
         for r in [r for r in st.q("SELECT * FROM subs") if a.id in (None, r["id"])]:
-            new = sb.check(r); tot += len(new)
-            print(" %s: %s" % (bold(r["title"]), green("%d new" % len(new)) if new else dim("nothing new")))
+            new = sb.check(r)
+            tot += len(new)
+            print(" %s: %s" % (r["title"], "%d new" % len(new) if new else "nothing new"))
         if tot:
-            while any(x["state"] not in ("done", "error", "cancelled") for x in m.snapshot()): time.sleep(1)
-            for x in m.snapshot(): print((green(" ✓ ") if x["state"] == "done" else red(" ✗ ")) + x["title"] + dim(" " + (x["error"] or "")))
+            while any(x["state"] not in ("done", "error", "cancelled")
+                      for x in m.snapshot()):
+                time.sleep(1)
+            for x in m.snapshot():
+                print((" ✓ " if x["state"] == "done" else " ✗ ") + x["title"]
+                      + " " + (x["error"] or ""))
         return 0
     if a.sub_cmd == "watch":
-        print(green("✓ ") + "watching. Press Ctrl+C to stop.")
-        while True: time.sleep(5)
+        print("✓ watching. Press Ctrl+C to stop.")
+        while True:
+            time.sleep(5)
 
 
 if __name__ == "__main__":
