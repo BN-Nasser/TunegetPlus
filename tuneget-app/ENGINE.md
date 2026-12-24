@@ -54,5 +54,7 @@ mgr.add(urls, mode="video", quality="720", afmt="mp3", bitrate="192",
 mgr.snapshot()                # job dicts, same shape as "job" events
 mgr.pause(id); mgr.resume(id); mgr.cancel(id); mgr.retry(id)
 core.search_youtube(query)    # [{index,id,url,title,duration,channel,thumb}]
-core.diagnostics()            # {yt_dlp, ffmpeg, node, spotdl, nvenc, vaapi}
+core.diagnostics()            # {yt_dlp, yt_dlp_source, ffmpeg, ffmpeg_path/version/source, node, spotdl, nvenc, vaapi, deps}
+deps.status()                 # external deps: ffmpeg/yt-dlp state, consent, auto-update (tuneget/deps.py)
+deps.install_all()            # ONLY after user consent: verified user-level ffmpeg + yt-dlp install
 ```

@@ -49,13 +49,14 @@ class TestDesktopWindow(unittest.TestCase):
 
 
 class TestFfmpegWiring(unittest.TestCase):
-    """1.4.1 landed the Snap ffmpeg fix; keep it wired into yt-dlp opts."""
+    """ffmpeg_location stays wired into yt-dlp opts; since 1.6.0 ffmpeg
+    is NOT bundled in the Snap (user-installed instead, see deps.py)."""
 
     def test_base_opts_passes_ffmpeg_location(self):
         with mock.patch.object(core, "FFMPEG_LOCATION", "/snap/usr/bin"), mock.patch.object(core, "HAS_FFMPEG", True):
             self.assertEqual(core._base_opts()["ffmpeg_location"], "/snap/usr/bin")
 
-    def test_resolver_prefers_snap_copy(self):
+    def test_resolver_never_uses_snap_bundled_copy(self):
         with tempfile.TemporaryDirectory() as snap:
             bindir = os.path.join(snap, "usr", "bin")
             os.makedirs(bindir)
@@ -64,7 +65,8 @@ class TestFfmpegWiring(unittest.TestCase):
             os.chmod(ff, 0o755)
             with mock.patch.dict(os.environ, {"SNAP": snap}):
                 os.environ.pop("TUNEGET_FFMPEG", None)
-                self.assertEqual(core._resolve_ffmpeg(), ff)
+                self.assertNotEqual(core._resolve_ffmpeg(), ff)
+                self.assertNotIn(ff, core._ffmpeg_candidates())
 
 
 if __name__ == "__main__":

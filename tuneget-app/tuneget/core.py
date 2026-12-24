@@ -1,65 +1,66 @@
 import os, re, shutil, subprocess, threading, time, queue, itertools
-import yt_dlp, json, datetime
-from . import spotify
+import json, datetime
+from . import deps, spotify
 from .store import Store, data_dir
+
+# External yt-dlp (user-managed, auto-updated) wins over the bundled
+# baseline; a broken external copy falls back to the baseline.
+_EXTERNAL_YT_DLP = deps.activate_external_yt_dlp()
+try:
+    import yt_dlp
+except Exception:
+    if _EXTERNAL_YT_DLP and _EXTERNAL_YT_DLP in __import__("sys").path:
+        __import__("sys").path.remove(_EXTERNAL_YT_DLP)
+        _EXTERNAL_YT_DLP = None
+    import yt_dlp
 
 VIDEO_QUALITIES = ["best", "2160", "1440", "1080", "720", "480", "360", "240"]
 AUDIO_FORMATS = ["mp3", "m4a", "opus", "best"]
 AUDIO_BITRATES = ["320", "256", "192", "128"]
+
+
 def _ffmpeg_candidates():
-    """ffmpeg locations in priority order: explicit override, the copy bundled
-    in the Snap ($SNAP/usr/bin/ffmpeg), then whatever is on PATH."""
-    out = []
-    env = os.environ.get("TUNEGET_FFMPEG")
-    if env:
-        out.append(env)
-    snap = os.environ.get("SNAP")
-    if snap:
-        bundled = os.path.join(snap, "usr", "bin", "ffmpeg")
-        if os.path.isfile(bundled):
-            out.append(bundled)
-    found = shutil.which("ffmpeg")
-    if found:
-        out.append(found)
-    seen, uniq = set(), []
-    for c in out:
-        if c not in seen:
-            seen.add(c); uniq.append(c)
-    return uniq
+    """ffmpeg locations in priority order (env, user-picked, user-managed
+    install, PATH, known locations). ffmpeg is NOT bundled in the package."""
+    return [path for path, _source in deps.ffmpeg_candidates()]
 
 
 def _ffmpeg_runnable(path):
-    """True only if ffmpeg actually runs. shutil.which() alone is not enough:
-    a staged ffmpeg whose libraries fail under strict confinement is found by
-    which() but yt-dlp then aborts merging with 'ffmpeg is not installed'."""
-    if not path:
-        return False
-    try:
-        r = subprocess.run([path, "-hide_banner", "-version"],
-                           capture_output=True, text=True, timeout=15)
-        return r.returncode == 0 and "ffmpeg version" in (r.stdout + r.stderr)
-    except Exception:
-        return False
+    """True only if ffmpeg actually runs (-version), not just exists."""
+    return deps.probe_binary(path, "ffmpeg") is not None
 
 
 def _resolve_ffmpeg():
-    for cand in _ffmpeg_candidates():
-        if _ffmpeg_runnable(cand):
-            return cand
-    return None
+    r = deps.resolve_ffmpeg()
+    return r["path"] if r else None
 
 
-FFMPEG_PATH = _resolve_ffmpeg()
-HAS_FFMPEG = FFMPEG_PATH is not None
-# Directory yt-dlp should look in for ffmpeg + ffprobe (--ffmpeg-location),
-# so merging never depends on PATH inside the Snap.
-FFMPEG_LOCATION = (os.path.dirname(os.path.abspath(FFMPEG_PATH))
-                   if FFMPEG_PATH else None)
-FFPROBE_PATH = None
-if FFMPEG_LOCATION:
-    _probe = next((os.path.join(FFMPEG_LOCATION, n) for n in ("ffprobe", "ffprobe.exe")
-                   if os.path.isfile(os.path.join(FFMPEG_LOCATION, n))), None)
-    FFPROBE_PATH = _probe or shutil.which("ffprobe")
+FFMPEG_PATH = FFMPEG_LOCATION = FFPROBE_PATH = None
+FFMPEG_VERSION = FFMPEG_SOURCE = None
+HAS_FFMPEG = False
+_ffmpeg_checked_at = 0.0
+
+
+def refresh_ffmpeg(force=False):
+    """Re-resolve ffmpeg (e.g. right after the user installs it, without
+    restarting Tuneget). Cached for a few seconds."""
+    global FFMPEG_PATH, FFMPEG_LOCATION, FFPROBE_PATH
+    global FFMPEG_VERSION, FFMPEG_SOURCE, HAS_FFMPEG, _ffmpeg_checked_at
+    now = time.time()
+    if not force and HAS_FFMPEG and now - _ffmpeg_checked_at < 30:
+        return HAS_FFMPEG
+    _ffmpeg_checked_at = now
+    r = deps.resolve_ffmpeg()
+    FFMPEG_PATH = r["path"] if r else None
+    FFMPEG_LOCATION = r["dir"] if r else None
+    FFPROBE_PATH = r["ffprobe"] if r else None
+    FFMPEG_VERSION = r["version"] if r else None
+    FFMPEG_SOURCE = r["source"] if r else None
+    HAS_FFMPEG = r is not None
+    return HAS_FFMPEG
+
+
+refresh_ffmpeg(force=True)
 SETTINGS = {"cookies_file": None, "cookies_browser": None, "ratelimit": None, "embed": True, "chapters": True, "skip_known": True, "proxy": None}  # optional, helps when YouTube asks "confirm you're not a bot"
 def _settings_path():
     return os.path.join(data_dir(), "settings.json")
@@ -93,6 +94,7 @@ class _Quiet:
 
 
 def _base_opts():
+    refresh_ffmpeg()
     o = {"logger": _Quiet(), "quiet": True, "no_warnings": True, "noprogress": True, "retries": 5,
          "fragment_retries": 5, "ignoreerrors": False, "nocheckcertificate": False}
     if HAS_FFMPEG and FFMPEG_LOCATION:
@@ -240,9 +242,20 @@ def parse_import_list(text):
 
 
 def diagnostics():
-    d = {"yt_dlp": yt_dlp.version.__version__, "ffmpeg": HAS_FFMPEG,
-         "ffmpeg_path": FFMPEG_PATH, "node": bool(shutil.which("node")),
-         "nvenc": False, "vaapi": False, "spotdl": None}
+    refresh_ffmpeg(force=True)
+    spotdl_v = None
+    try:
+        import importlib.metadata as md
+        spotdl_v = md.version("spotdl")
+    except Exception:
+        pass
+    d = {"yt_dlp": yt_dlp.version.__version__,
+         "yt_dlp_source": "external" if _EXTERNAL_YT_DLP else "bundled",
+         "ffmpeg": HAS_FFMPEG, "ffmpeg_path": FFMPEG_PATH,
+         "ffmpeg_version": FFMPEG_VERSION, "ffmpeg_source": FFMPEG_SOURCE,
+         "ffprobe_path": FFPROBE_PATH,
+         "node": bool(shutil.which("node")),
+         "nvenc": False, "vaapi": False, "spotdl": spotdl_v}
     if d["ffmpeg"]:
         try:
             t = subprocess.run([FFMPEG_PATH, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=10).stdout.lower()
@@ -250,11 +263,8 @@ def diagnostics():
             d["vaapi"] = "vaapi" in t and os.path.exists("/dev/dri")
         except Exception:
             pass
-    try:
-        import importlib.metadata as md
-        d["spotdl"] = md.version("spotdl")
-    except Exception:
-        pass
+    d["deps"] = deps.status(bundled_yt_dlp=yt_dlp.version.__version__,
+                            spotdl_version=spotdl_v)
     return d
 
 
@@ -291,6 +301,7 @@ class Job:
         self.state, self.pct, self.speed, self.eta = "queued", 0.0, 0, None
         self.started = self.finished = None
         self.size, self.error, self.file = 0, "", ""
+        self.warning = ""
         self.cancel = False
         self.paused = False
         self.opts = opts or {}  # format_id, subs, split_chapters, ratelimit_kbps, run_at
@@ -303,7 +314,8 @@ class Job:
                 "pct": round(self.pct, 1), "speed": self.speed, "eta": self.eta,
                 "elapsed": el, "size": self.size, "error": self.error, "file": self.file,
                 "mode": self.mode, "quality": self.quality, "afmt": self.afmt, "outdir": self.outdir,
-                "run_at": self.opts.get("run_at"), "format_id": self.opts.get("format_id")}
+                "run_at": self.opts.get("run_at"), "format_id": self.opts.get("format_id"),
+                "warning": self.warning}
 
 
 class Cancelled(Exception):
@@ -322,6 +334,11 @@ class Manager:
         for w in self.ws:
             w.start()
         threading.Thread(target=self._scheduler, daemon=True).start()
+        # Auto-update managed deps (only after first consent, <=1x/day,
+        # never while a download is running). Silent on failure.
+        deps.maybe_auto_update_async(
+            busy=lambda: any(j.state in ("downloading", "processing")
+                             for j in self.jobs))
         for spec in self.store.load_queue():  # restore unfinished queue from last session
             j = Job(spec["url"], spec["title"], spec["mode"], spec["quality"], spec["afmt"], spec["bitrate"],
                     spec["outdir"], group=spec.get("group"), opts=spec.get("opts"))
@@ -433,6 +450,20 @@ class Manager:
 
     def _opts(self, j):
         o = _base_opts()
+        has_ffmpeg = HAS_FFMPEG
+        if not has_ffmpeg:
+            # Safe fallback, never abort: pre-merged format for video,
+            # original audio instead of converted mp3/m4a/opus.
+            if j.mode == "audio" and j.afmt != "best":
+                j.warning = ("ffmpeg is not installed: saved the original "
+                             "audio instead of %s. Install ffmpeg from "
+                             "Settings > Dependencies or `tg deps install`."
+                             % j.afmt)
+            elif j.mode == "video":
+                j.warning = ("ffmpeg is not installed: using a "
+                             "pre-merged format (best quality needs ffmpeg "
+                             "to merge video+audio). Install it from "
+                             "Settings > Dependencies or `tg deps install`.")
         os.makedirs(j.outdir, exist_ok=True)
         tmpl = (j.opts.get("filename_template") or "%(title)s").strip() or "%(title)s"
         tmpl = tmpl.replace("\\", "_").replace("/", "_").strip(" .") or "%(title)s"  # template names the file, never a path
@@ -464,7 +495,7 @@ class Manager:
         fid = j.opts.get("format_id")
         if j.mode == "audio":
             o["format"] = "bestaudio/best"
-            if HAS_FFMPEG and j.afmt != "best":
+            if has_ffmpeg and j.afmt != "best":
                 pp = {"key": "FFmpegExtractAudio", "preferredcodec": j.afmt}
                 if j.afmt == "mp3":
                     pp["preferredquality"] = j.bitrate
@@ -472,12 +503,12 @@ class Manager:
         else:
             h = "" if j.quality == "best" else f"[height<={j.quality}]"
             if fid:
-                o["format"] = f"{fid}+ba/{fid}/b" if HAS_FFMPEG else f"{fid}/b"
+                o["format"] = f"{fid}+ba/{fid}/b" if has_ffmpeg else f"{fid}/b"
             else:
-                o["format"] = f"bv*{h}+ba/b{h}/b" if HAS_FFMPEG else f"b{h}/b"
-            if HAS_FFMPEG:
+                o["format"] = f"bv*{h}+ba/b{h}/b" if has_ffmpeg else f"b{h}/b"
+            if has_ffmpeg:
                 o["merge_output_format"] = j.opts.get("container") or "mp4"
-        if HAS_FFMPEG and SETTINGS["embed"]:
+        if has_ffmpeg and SETTINGS["embed"]:
             pps.append({"key": "FFmpegMetadata", "add_metadata": True, "add_chapters": bool(SETTINGS["chapters"])})  # chapters shown in players (VLC, mpv, YouTube-style bars)
             if j.mode == "audio" and j.afmt in ("mp3", "m4a", "opus"):
                 o["writethumbnail"] = True
@@ -485,7 +516,7 @@ class Manager:
         subs = j.opts.get("subs")
         if subs:
             o.update(writesubtitles=True, writeautomaticsub=True, subtitleslangs=list(subs))
-            if HAS_FFMPEG and j.mode == "video":
+            if has_ffmpeg and j.mode == "video":
                 pps.append({"key": "FFmpegEmbedSubtitle"})
         sb = j.opts.get("sponsorblock")  # "remove" | "mark"
         if sb in ("remove", "mark"):
@@ -493,7 +524,7 @@ class Manager:
             pps.append({"key": "SponsorBlock", "categories": cats, "when": "after_filter"})
             pps.append({"key": "ModifyChapters", "remove_sponsor_segments": cats if sb == "remove" else [],
                         "sponsorblock_chapter_title": "[SponsorBlock]: %(category_names)l"})
-        if j.opts.get("split_chapters") and HAS_FFMPEG:
+        if j.opts.get("split_chapters") and has_ffmpeg:
             pps.append({"key": "FFmpegSplitChapters", "force_keyframes": False})
             base = o["outtmpl"][:-len(".%(ext)s")]
             o["outtmpl"] = {"default": o["outtmpl"],
@@ -531,6 +562,7 @@ class Manager:
                 j.size = os.path.getsize(j.file)
             j.state, j.pct, j.eta = "done", 100.0, 0
             return
+        refresh_ffmpeg()
         with yt_dlp.YoutubeDL(self._opts(j)) as y:
             info = y.extract_info(j.url, download=True)
             if info and "entries" in info:
@@ -540,7 +572,8 @@ class Manager:
                 if j.mode == "audio" and HAS_FFMPEG and j.afmt != "best":
                     p = os.path.splitext(p)[0] + "." + j.afmt
                 elif j.mode == "video" and HAS_FFMPEG:
-                    p = os.path.splitext(p)[0] + ".mp4"
+                    p = os.path.splitext(p)[0] + "." + (
+                        j.opts.get("container") or "mp4")
                 j.file = p
                 if os.path.exists(p):
                     j.size = os.path.getsize(p)

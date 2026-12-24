@@ -9,12 +9,17 @@ Rules-Requires-Root: no
 
 Package: tunegetplus
 Architecture: amd64
-Depends: ${misc:Depends}, python3.12, ffmpeg, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1
+Depends: ${misc:Depends}, python3.12, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1
+Recommends: ffmpeg
 Description: Download YouTube & Spotify with preview and quality choice
  Tuneget+ downloads YouTube videos and playlists and Spotify playlists
  with a premium app window and a full terminal. Preview thumbnails and
  every playlist item before downloading, pick video quality or audio
  only (mp3, m4a, opus), choose the folder, and manage a queue with
  pause/resume, SponsorBlock, subtitles, chapters and trim.
+ .
+ ffmpeg is not bundled (small package): on first use Tuneget asks, then
+ installs a verified copy for your user and keeps it and yt-dlp up to
+ date automatically. A system ffmpeg is used when present.
  .
  Download only content you have the right to download.

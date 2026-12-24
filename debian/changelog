@@ -1,3 +1,14 @@
+tunegetplus (1.6.0) noble; urgency=medium
+
+  * ffmpeg is no longer bundled or required: the package stays small and
+    Tuneget asks on first use, then installs a verified ffmpeg/ffprobe
+    for the user (no admin) and keeps it and yt-dlp up to date
+    automatically. System ffmpeg is used when present; without ffmpeg,
+    downloads fall back to pre-merged/original formats with a warning.
+    New `tg deps` command and Settings > Dependencies card.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Thu, 24 Dec 2026 20:00:00 +0200
+
 tunegetplus (1.5.0) noble; urgency=medium
 
   * Native desktop window (pywebview + GTK/WebKit): launching Tuneget

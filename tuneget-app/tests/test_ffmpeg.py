@@ -4,6 +4,11 @@ Regression for the Snap 1.4.0 failure: Best-quality downloads aborted with
 "You have requested merging of multiple formats but ffmpeg is not installed"
 because the staged Ubuntu ffmpeg was found by shutil.which() yet could not
 run under strict confinement, so yt-dlp refused to merge.
+
+Since 1.5.0 ffmpeg is NOT bundled in the package at all: Tuneget asks the
+user, installs a verified copy into the user data folder (see deps.py /
+test_deps.py), or uses a system/custom ffmpeg. $SNAP/usr/bin/ffmpeg must
+therefore never be a candidate.
 """
 import os, stat, sys, tempfile, unittest
 from unittest import mock
@@ -40,26 +45,28 @@ class TestFfmpegRunnable(unittest.TestCase):
 
 
 class TestFfmpegCandidates(unittest.TestCase):
-    def test_env_override_wins_then_snap_then_path(self):
+    def test_env_override_wins_and_snap_bundle_is_never_a_candidate(self):
         with tempfile.TemporaryDirectory() as snap:
             bundled = os.path.join(snap, "usr", "bin", "ffmpeg")
             os.makedirs(os.path.dirname(bundled))
             open(bundled, "w").close()
             env = {"TUNEGET_FFMPEG": "/opt/custom/ffmpeg", "SNAP": snap}
             with mock.patch.dict(os.environ, env), \
-                 mock.patch.object(core.shutil, "which",
+                 mock.patch.object(core.deps.shutil, "which",
                                    return_value="/usr/bin/ffmpeg"):
-                self.assertEqual(core._ffmpeg_candidates(),
-                                 ["/opt/custom/ffmpeg", bundled,
-                                  "/usr/bin/ffmpeg"])
+                cands = core._ffmpeg_candidates()
+                self.assertEqual(cands[0], "/opt/custom/ffmpeg")
+                self.assertIn("/usr/bin/ffmpeg", cands)
+                self.assertNotIn(bundled, cands)  # not bundled any more
 
     def test_resolve_skips_broken_candidate(self):
         broken = _script("exit 127")
         good = _script('echo "ffmpeg version 7.1 Copyright"')
         self.addCleanup(os.unlink, broken)
         self.addCleanup(os.unlink, good)
-        with mock.patch.object(core, "_ffmpeg_candidates",
-                               return_value=[broken, good]):
+        with mock.patch.object(core.deps, "ffmpeg_candidates",
+                               return_value=[(broken, "system"),
+                                             (good, "system")]):
             self.assertEqual(core._resolve_ffmpeg(), good)
 
 

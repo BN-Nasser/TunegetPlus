@@ -1,6 +1,6 @@
 import json, os, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from . import APP_NAME, __version__, core, update
+from . import APP_NAME, __version__, core, deps, update
 
 WEB = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(__file__)), "tuneget", "web") \
     if getattr(sys, "_MEIPASS", None) else os.path.join(os.path.dirname(__file__), "web")
@@ -69,9 +69,13 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/state":
             return self._send(200, {"jobs": MGR.snapshot(), "update": update.STATE})
         if self.path == "/api/config":
+            core.refresh_ffmpeg()
             return self._send(200, {"app": APP_NAME, "version": __version__, "outdir": core.default_dir(),
                                     "ffmpeg": core.HAS_FFMPEG, "video_q": core.VIDEO_QUALITIES,
-                                    "audio_fmt": core.AUDIO_FORMATS, "bitrates": core.AUDIO_BITRATES})
+                                    "audio_fmt": core.AUDIO_FORMATS, "bitrates": core.AUDIO_BITRATES,
+                                    "deps": deps.status()})
+        if self.path == "/api/deps":
+            return self._send(200, deps.status())
         if self.path == "/api/history":
             return self._send(200, {"items": MGR.store.history()})
         if self.path == "/api/update/check":
@@ -103,6 +107,46 @@ class H(BaseHTTPRequestHandler):
 
     def _route(self, d):
         p, S = self.path, self._send
+        if p == "/api/deps/install":
+            # The click IS the consent: download verified ffmpeg (if
+            # missing) + newest yt-dlp into the user folder, in background.
+            if deps.STATE.get("state") in ("downloading", "installing"):
+                return S(200, deps.status())
+            def work():
+                try:
+                    deps.install_all()
+                except Exception:
+                    pass  # error is in deps.STATE for the UI
+                core.refresh_ffmpeg(force=True)
+            threading.Thread(target=work, daemon=True).start()
+            return S(200, deps.status())
+        if p == "/api/deps/update":
+            if deps.STATE.get("state") in ("downloading", "installing"):
+                return S(200, deps.status())
+            def work():
+                try:
+                    deps.update_all(busy=lambda: MGR is not None and any(
+                        j["state"] in ("downloading", "processing")
+                        for j in MGR.snapshot()))
+                    if not deps.load_state().get("yt_dlp"):
+                        deps.install_yt_dlp()
+                except Exception:
+                    pass
+                core.refresh_ffmpeg(force=True)
+            threading.Thread(target=work, daemon=True).start()
+            return S(200, deps.status())
+        if p == "/api/deps/check":
+            return S(200, deps.check_updates())
+        if p == "/api/deps/decline":
+            deps.decline(); return S(200, deps.status())
+        if p == "/api/deps/settings":
+            if "auto_update" in d:
+                deps.set_auto_update(bool(d["auto_update"]))
+            return S(200, deps.status())
+        if p == "/api/deps/custom":
+            r = deps.set_custom_ffmpeg(d.get("path") or "")
+            core.refresh_ffmpeg(force=True)
+            return S(200, {"ok": True, **r, "deps": deps.status()})
         if p == "/api/add":
             opts = {k: d[k] for k in ("format_id", "subs", "split_chapters", "ratelimit_kbps", "run_at", "force", "sponsorblock", "filename_template", "proxy", "concurrent_fragments", "trim") if d.get(k)}
             return S(200, MGR.add(d.get("urls") or [], d.get("mode", "video"), d.get("quality", "best"), d.get("afmt", "mp3"),

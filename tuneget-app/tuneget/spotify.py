@@ -18,13 +18,17 @@ def is_spotify(url):
 def _get(fmt="mp3", bitrate="192"):
     from spotdl import Spotdl
     from spotdl.utils.config import DEFAULT_CONFIG
-    key = (fmt, bitrate)
+    from . import core
+    from .core import SETTINGS
+    core.refresh_ffmpeg()
+    # ffmpeg path in the key: installing ffmpeg mid-session must not keep
+    # using a spotdl client created without it.
+    key = (fmt, bitrate, core.FFMPEG_PATH)
     with _lock:
         if key not in _client:
-            from .core import SETTINGS, FFMPEG_LOCATION, FFMPEG_PATH, HAS_FFMPEG
             a = []
-            if HAS_FFMPEG and FFMPEG_LOCATION:
-                a.append('--ffmpeg-location "%s"' % FFMPEG_LOCATION)
+            if core.HAS_FFMPEG and core.FFMPEG_LOCATION:
+                a.append('--ffmpeg-location "%s"' % core.FFMPEG_LOCATION)
             if shutil.which("node"):
                 a.append("--js-runtimes node")
             if SETTINGS["cookies_file"]:
@@ -35,8 +39,8 @@ def _get(fmt="mp3", bitrate="192"):
             s = {"format": fmt, "bitrate": (bitrate + "k") if bitrate.isdigit() else "auto",
                  "audio_providers": ["youtube-music", "youtube"], "threads": 1,
                  "simple_tui": True, "overwrite": "skip"}
-            if HAS_FFMPEG and FFMPEG_PATH:
-                s["ffmpeg"] = FFMPEG_PATH
+            if core.HAS_FFMPEG and core.FFMPEG_PATH:
+                s["ffmpeg"] = core.FFMPEG_PATH
             if args:
                 s["yt_dlp_args"] = args
             _client[key] = Spotdl(client_id=DEFAULT_CONFIG["client_id"],

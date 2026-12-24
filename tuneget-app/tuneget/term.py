@@ -249,9 +249,19 @@ def doctor_table(diag, data_folder="", lang="en", settings=None):
             mark = "[%s]✗ %s[/]" % (BAD, t(lang, "missing"))
         tb.add_row(name, mark, str(detail or ""))
 
-    row("yt-dlp", bool(diag.get("yt_dlp")), diag.get("yt_dlp"))
+    row("yt-dlp", bool(diag.get("yt_dlp")),
+        "%s (%s)" % (diag.get("yt_dlp"),
+                     diag.get("yt_dlp_source") or "bundled"))
     row("ffmpeg", bool(diag.get("ffmpeg")),
-        "" if diag.get("ffmpeg") else "install: sudo apt install ffmpeg · winget install ffmpeg · brew install ffmpeg")
+        ("%s (%s) %s" % (diag.get("ffmpeg_version") or "",
+                         diag.get("ffmpeg_source") or "",
+                         diag.get("ffmpeg_path") or ""))
+        if diag.get("ffmpeg") else
+        "not bundled: `tg deps install` (user install, auto-updated)")
+    dep = diag.get("deps") or {}
+    if dep:
+        row("deps auto-update", bool(dep.get("auto_update")),
+            "folder: %s" % (dep.get("root") or ""), optional=True)
     row("node", bool(diag.get("node")),
         "" if diag.get("node") else "optional, helps some YouTube links", optional=True)
     row("spotdl", bool(diag.get("spotdl")),
@@ -311,6 +321,7 @@ def help_panel(lang="en"):
         ("tg queue", "unfinished queue saved from last session"),
         ("tg retry", "re-download missing files / unfinished items"),
         ("tg doctor", "health check (alias: health)"),
+        ("tg deps", "ffmpeg/yt-dlp status · `tg deps install|update|check`"),
         ("tg tui", "this dashboard · tg alone opens it in a terminal"),
         ("tg get <url> …", "full power: --at 03:00 schedule · --limit 500 KB/s ·"),
         ("", "--preset clean|artist-title|date-title|channel-title|numbered ·"),
@@ -340,8 +351,9 @@ _HINTS = [
                 "or pass --cookies-from-browser chrome if it is yours."),
     ("unavailable", "The link is unavailable (removed, region-locked or wrong). "
                     "Check it in a browser, then `tg preview <url>`."),
-    ("ffmpeg", "ffmpeg is missing: sudo apt install ffmpeg · "
-               "winget install ffmpeg · brew install ffmpeg. Then `tg doctor`."),
+    ("ffmpeg", "ffmpeg is not bundled. Install it for your user: "
+               "`tg deps install` (verified download, auto-updated, no "
+               "admin), or use a system ffmpeg. Then `tg doctor`."),
     ("spotdl", "Spotify needs spotdl: pip install spotdl. Then `tg doctor`."),
     ("network", "Network hiccup — check the connection and run `tg retry`."),
     ("timed out", "Network hiccup — check the connection and run `tg retry`."),

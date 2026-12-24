@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.6.0 — 2026-12-24 (external dependencies, small package)
+- ffmpeg/ffprobe are no longer bundled in the Snap (the 1.4.1 static copy
+  is removed) nor required by the .deb (now only Recommends). Tuneget
+  stays small: on first need it asks the user, then installs a verified
+  ffmpeg + ffprobe into the user's own data folder (Snap user data under
+  strict confinement; XDG / %LOCALAPPDATA% / Application Support
+  elsewhere), or uses an existing system/custom ffmpeg. No admin/sudo,
+  no silent first download.
+- Managed dependencies update automatically after that first consent:
+  checked at most once a day in the background, never during a download,
+  SHA-256 verified (yt-dlp/FFmpeg-Builds digests, PyPI wheel hashes),
+  staged and swapped atomically with the previous copy kept for rollback.
+  yt-dlp gets a user-managed, auto-updated copy from PyPI on top of the
+  small bundled baseline; spotdl stays a bundled library (native tree).
+- New `tg deps status|install|update|check`, Dependencies card in
+  Settings & health (status, version, source, last check, auto-update
+  toggle, manual update, use-existing-ffmpeg), first-run consent dialog,
+  and honest fallback: without ffmpeg, video uses a pre-merged format
+  and audio keeps its original format, with a clear warning and fix.
+- `tg doctor` now reports ffmpeg version/source/path and dependency
+  auto-update state.
+
 ## 1.5.0 — 2026-12-24 (desktop window)
 - Tuneget now opens in its own native desktop window (pywebview:
   GTK/WebKit on Linux, WebView2 on Windows) with the Tuneget icon and

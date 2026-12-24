@@ -1,4 +1,9 @@
-"""Build single-file exe: python build_exe.py (target OS). Shrunk: no Pillow/pymongo/redis/spotdl-web."""
+"""Build single-file exe: python build_exe.py (target OS). Shrunk: no Pillow/pymongo/redis/spotdl-web.
+
+ffmpeg/ffprobe are deliberately NOT bundled into the exe (small program):
+on first use Tuneget asks the user, then installs a verified copy into
+%LOCALAPPDATA%\\Tuneget\\deps (or uses a system ffmpeg) and keeps it and
+yt-dlp up to date automatically. See tuneget/deps.py."""
 import PyInstaller.__main__ as P, os
 sep = ";" if os.name == "nt" else ":"
 icon = ["--icon", "assets/tuneget.ico"] if os.path.exists("assets/tuneget.ico") else []

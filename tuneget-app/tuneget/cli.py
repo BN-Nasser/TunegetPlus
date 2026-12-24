@@ -12,11 +12,11 @@ Rich rendering only ever touches human output, and NO_COLOR / non-TTY
 fall back to plain text with no ANSI codes.
 """
 import argparse, json, os, re, sys, time, datetime, types
-from . import APP_NAME, __version__, core, term
+from . import APP_NAME, __version__, core, deps, term
 
 COMMANDS = ["get", "audio", "playlist", "preview", "info", "search",
             "import", "history", "library", "queue", "retry", "paste",
-            "subs", "selftest", "health", "doctor", "media-refresh",
+            "subs", "selftest", "health", "doctor", "deps", "media-refresh",
             "ui", "tui"]
 
 
@@ -168,6 +168,21 @@ def build_parser():
     for name in ("health", "doctor"):
         hd = sub.add_parser(name, help="check ffmpeg, yt-dlp, node, spotdl, GPU encoders")
         hd.add_argument("--json", action="store_true", help="raw JSON"); add_common(hd)
+    dp = sub.add_parser("deps", help="external dependencies: ffmpeg + yt-dlp "
+                        "installed for your user, kept up to date")
+    dp.add_argument("action", nargs="?", default="status",
+                    choices=["status", "install", "update", "check"])
+    dp.add_argument("--yes", action="store_true",
+                    help="consent to the download (for scripts)")
+    dp.add_argument("--ffmpeg-path", default=None, metavar="PATH",
+                    help="use an existing ffmpeg binary instead")
+    dp.add_argument("--auto-update", dest="auto_update", action="store_true",
+                    default=None, help="enable automatic dependency updates")
+    dp.add_argument("--no-auto-update", dest="auto_update",
+                    action="store_false",
+                    help="disable automatic dependency updates")
+    dp.add_argument("--json", action="store_true", help="raw JSON")
+    add_common(dp)
     mr = sub.add_parser("media-refresh", help="ask Jellyfin or Plex to rescan")
     mr.add_argument("kind", choices=["jellyfin", "plex"])
     u = sub.add_parser("ui", help="open the Tuneget desktop window")
@@ -303,6 +318,8 @@ def run_downloads(m, urls, mode, a, opts, lang="en", store=None):
             ok += 1
             if not je:
                 print(" ✓ %s  → %s" % (x["title"], x["file"]))
+                if x.get("warning"):
+                    print("   ⚠ %s" % x["warning"])
         elif not je:
             e = x["error"] or x["state"]
             err("%s: %s" % (x["title"], e[:160]), term.hint_for(e))
@@ -349,6 +366,165 @@ def dl_opts_from(a):
     return opts
 
 
+def _deps_offer_text(st):
+    offer = (st.get("ffmpeg") or {}).get("install_offer") or {}
+    size = round((offer.get("size") or 0) / 1e6)
+    return ("ffmpeg is not installed. Tuneget does not bundle it (to stay "
+            "small); it can install a verified copy for your user only -- "
+            "no admin/sudo.\n"
+            "  Download: ~%d MB from %s (SHA-256 checked; ~%d MB "
+            "installed)\n"
+            "  Installs to: %s\n"
+            "  yt-dlp updates (~3 MB from PyPI) are kept current too.\n"
+            "Without ffmpeg, downloads still work with a pre-merged "
+            "format / original audio." % (size, offer.get("source", ""),
+                                          round((offer.get(
+                                              "installed_size") or 0) / 1e6),
+                                          offer.get("dest", st.get("root"))))
+
+
+def _refresh_ffmpeg():
+    fn = getattr(core, "refresh_ffmpeg", None)
+    if fn:
+        fn(force=True)
+    return getattr(core, "HAS_FFMPEG", True)
+
+
+def ensure_ffmpeg_consent(a):
+    """First-need consent prompt (terminal only). Never downloads silently;
+    -y/--json-events/pipes do not count as consent."""
+    if _refresh_ffmpeg():
+        return True
+    st = deps.status()
+    if not st["needs_consent"]:
+        if not getattr(a, "json_events", False):
+            print("Note: ffmpeg not found -- using pre-merged/original "
+                  "audio fallback. `tg deps install` fixes it.")
+        return False
+    if not (sys.stdin.isatty() and sys.stdout.isatty()) or \
+            getattr(a, "json_events", False):
+        print("Note: ffmpeg not found -- using fallback. "
+              "Run `tg deps install` to install it for your user.")
+        return False
+    print("\n" + _deps_offer_text(st))
+    try:
+        choice = input("[I]nstall now / [U]se existing ffmpeg path / "
+                       "[L]ater (fallback): ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        choice = "l"
+    if choice in ("i", "install", "y", "yes"):
+        try:
+            print("Installing dependencies…")
+            deps.install_all()
+            _refresh_ffmpeg()
+            print("✓ ffmpeg ready: %s" % getattr(core, "FFMPEG_PATH", ""))
+            return getattr(core, "HAS_FFMPEG", False)
+        except Exception as e:
+            err("Dependency install failed: %s" % e,
+                "Downloads continue with the fallback. Retry: "
+                "`tg deps install`")
+            return False
+    if choice in ("u", "use"):
+        try:
+            path = input("Path to your ffmpeg binary: ").strip()
+            deps.set_custom_ffmpeg(path)
+            _refresh_ffmpeg()
+            print("✓ Using ffmpeg: %s" % getattr(core, "FFMPEG_PATH", ""))
+            return getattr(core, "HAS_FFMPEG", False)
+        except Exception as e:
+            err(str(e), "Downloads continue with the fallback.")
+            return False
+    deps.decline()
+    print("OK -- fallback stays on. Install any time: `tg deps install`")
+    return False
+
+
+def cmd_deps(a, lang="en"):
+    if getattr(a, "ffmpeg_path", None):
+        r = deps.set_custom_ffmpeg(a.ffmpeg_path)
+        _refresh_ffmpeg()
+        print("✓ Using existing ffmpeg %s at %s" % (r["version"], r["path"]))
+        return 0
+    if getattr(a, "auto_update", None) is not None:
+        deps.set_auto_update(a.auto_update)
+        print("✓ Automatic dependency updates %s."
+              % ("on" if a.auto_update else "off"))
+    action = getattr(a, "action", "status") or "status"
+    if action == "status":
+        st = deps.status()
+        if getattr(a, "json", False):
+            print(json.dumps(st, ensure_ascii=False, indent=1))
+            return 0 if st["ffmpeg"]["found"] else 1
+        ff, yd = st["ffmpeg"], st["yt_dlp"]
+        print("Dependencies (installed for your user, not in the package)")
+        print("  folder: %s" % st["root"])
+        if ff["found"]:
+            print("  ✓ ffmpeg %s (%s) %s"
+                  % (ff["version"], ff["source"], ff["path"]))
+        else:
+            print("  ✗ ffmpeg missing")
+            print("    " + _deps_offer_text(st).replace("\n", "\n    "))
+            print("    or system package: %s" % ff["system_hint"])
+        print("  ✓ yt-dlp %s (%s)"
+              % (yd["external_version"] or "bundled baseline",
+                 "user-managed, auto-updated" if yd["external_version"]
+                 else "updates with Tuneget until you run "
+                      "`tg deps install`"))
+        print("  ✓ spotdl %s (bundled library)"
+              % (st["spotdl"]["version"] or "missing"))
+        print("  auto-update: %s · last check: %s"
+              % ("on" if st["auto_update"] else "off",
+                 time.strftime("%Y-%m-%d %H:%M",
+                               time.localtime(st["last_check"]))
+                 if st["last_check"] else "never"))
+        return 0 if ff["found"] else 1
+    if action == "check":
+        r = deps.check_updates()
+        if getattr(a, "json", False):
+            print(json.dumps(r, ensure_ascii=False, indent=1, default=str))
+        else:
+            for name in ("ffmpeg", "yt_dlp"):
+                x = r.get(name) or {}
+                print("  %s: %s" % (name, x.get("error") or (
+                    "update available" if x.get("update_available")
+                    else "up to date / not managed")))
+        return 0
+    # install / update need explicit consent on a terminal
+    st = deps.status()
+    if action == "install" and not st["ffmpeg"]["found"]:
+        print(_deps_offer_text(st))
+    if not getattr(a, "yes", False):
+        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            err("This downloads dependencies for your user. "
+                "Re-run with --yes to consent in scripts.")
+            return 1
+        try:
+            if input("Proceed? [y/N] ").strip().lower() not in ("y", "yes"):
+                print("Cancelled -- nothing downloaded.")
+                return 0
+        except (EOFError, KeyboardInterrupt):
+            print("\nCancelled -- nothing downloaded.")
+            return 0
+    try:
+        if action == "install":
+            deps.install_all()
+        else:
+            r = deps.update_all()
+            if not deps.load_state().get("yt_dlp"):
+                deps.install_yt_dlp()
+            if r.get("skipped"):
+                print("A download is running; update deferred.")
+        _refresh_ffmpeg()
+    except Exception as e:
+        err("Dependency %s failed: %s" % (action, e),
+            "Your previous copies still work. Retry: `tg deps %s`"
+            % action)
+        return 1
+    print("✓ Dependencies ready. ffmpeg: %s"
+          % (getattr(core, "FFMPEG_PATH", None) or "—"))
+    return 0
+
+
 def start_download(a, urls, mode, lang, pick_default=True):
     """Shared tail. On a terminal the smart picker is the default:
     choose video/audio, quality+size, format, folder and items, then
@@ -365,6 +541,7 @@ def start_download(a, urls, mode, lang, pick_default=True):
             print("Cancelled.")
             return 0
         urls, mode, opts = picked
+    ensure_ffmpeg_consent(a)
     store = core.Store()
     m = core.Manager(getattr(a, "jobs", 3), store=store)
     return run_downloads(m, urls, mode, a, opts, lang, store=store)
@@ -589,6 +766,8 @@ def dispatch(a, lang="en"):
         apply_settings(a)
         return tui.run_tui(tui_engine(lang), lang)
     apply_settings(a)
+    if a.cmd == "deps":
+        return cmd_deps(a, lang)
     if a.cmd == "selftest":
         from . import selftest
         print("Tuneget self test (real downloads of tiny public files)")
@@ -614,8 +793,10 @@ def dispatch(a, lang="en"):
             pass
         term.print_renderable(term.doctor_table(d, folder, lang, core.SETTINGS))
         if not d["ffmpeg"]:
-            err("ffmpeg is missing — downloads that need merging/mp3 will fail.",
-                term.hint_for("ffmpeg"))
+            err("ffmpeg is missing — downloads use the pre-merged/original "
+                "audio fallback (best quality/mp3 need ffmpeg).",
+                "Install it for your user (no admin): `tg deps install` "
+                "· status: `tg deps`")
         return 0 if d["ffmpeg"] else 1
     if a.cmd == "media-refresh":
         print("✓ " + core.refresh_media_server(a.kind)["status"])
