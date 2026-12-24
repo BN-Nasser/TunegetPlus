@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.1 — 2026-12-24 (Snap ffmpeg fix)
+- Fix Best-quality downloads failing in the Snap with "You have requested
+  merging of multiple formats but ffmpeg is not installed": the Ubuntu
+  ffmpeg staged into the Snap (with its SDL/GL/Pulse/X11 library tree)
+  could be found on PATH but not actually run under strict confinement,
+  and yt-dlp aborts the merge in that case.
+- The Snap now bundles a static ffmpeg + ffprobe (yt-dlp/FFmpeg-Builds,
+  pinned + checksum-verified) at $SNAP/usr/bin instead of staging the
+  Ubuntu ffmpeg package tree; the Snap also gets smaller.
+- Tuneget resolves ffmpeg explicitly (TUNEGET_FFMPEG, then the Snap-bundled
+  copy, then PATH), verifies it actually runs (`ffmpeg -version`) before
+  requesting merged formats, and passes its directory to yt-dlp as
+  ffmpeg_location (also to spotdl) so merging never depends on PATH.
+  If no runnable ffmpeg exists, downloads fall back to pre-merged formats
+  instead of aborting, and `tg doctor` reports the truth.
+
 ## 1.4.0 — 2026-12-23 (terminal)
 - Smart picker by default on a terminal: `tg <link>` + Enter shows video or
   audio, quality with approximate sizes, format (mp4/mkv, mp3/m4a/opus +

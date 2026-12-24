@@ -33,7 +33,7 @@ def _opts(d, **kw):
 
 
 def _ffprobe_chapters(path):
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_chapters", "-of", "csv", path],
+    out = subprocess.run([core.FFPROBE_PATH or "ffprobe", "-v", "error", "-show_chapters", "-of", "csv", path],
                          capture_output=True, text=True, timeout=30).stdout
     return len([l for l in out.splitlines() if l.startswith("chapter")])
 
@@ -58,8 +58,8 @@ def t_playlist(d):
 
 
 def t_audio(d):
-    if not shutil.which("ffmpeg"):
-        raise RuntimeError("ffmpeg not found")
+    if not core.HAS_FFMPEG:
+        raise RuntimeError("ffmpeg not found or not runnable")
     o = _opts(d, format="bestaudio/best", postprocessors=[{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "128"}])
     o["outtmpl"] = os.path.join(d, "aud_%(id)s.%(ext)s")
     with yt_dlp.YoutubeDL(o) as y:
@@ -81,12 +81,12 @@ def t_subs(d):
 
 
 def t_chapters(d):
-    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
-        raise RuntimeError("ffmpeg/ffprobe not found")
+    if not (core.HAS_FFMPEG and core.FFPROBE_PATH):
+        raise RuntimeError("ffmpeg/ffprobe not found or not runnable")
     src, out, meta = (os.path.join(d, n) for n in ("c_src.mp4", "c_out.mp4", "c.ffmeta"))
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=d=4:s=160x90:r=10", src], check=True, timeout=60)
+    subprocess.run([core.FFMPEG_PATH, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=d=4:s=160x90:r=10", src], check=True, timeout=60)
     open(meta, "w").write(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=One\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=4000\ntitle=Two\n")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-i", meta, "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", out], check=True, timeout=60)
+    subprocess.run([core.FFMPEG_PATH, "-y", "-v", "error", "-i", src, "-i", meta, "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", out], check=True, timeout=60)
     n = _ffprobe_chapters(out)
     assert n == 2, "chapters found: %d (expected 2)" % n
     return "chapter markers written and read back (2 of 2). No internet needed."

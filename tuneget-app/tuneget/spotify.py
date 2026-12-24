@@ -21,8 +21,10 @@ def _get(fmt="mp3", bitrate="192"):
     key = (fmt, bitrate)
     with _lock:
         if key not in _client:
-            from .core import SETTINGS
+            from .core import SETTINGS, FFMPEG_LOCATION, FFMPEG_PATH, HAS_FFMPEG
             a = []
+            if HAS_FFMPEG and FFMPEG_LOCATION:
+                a.append('--ffmpeg-location "%s"' % FFMPEG_LOCATION)
             if shutil.which("node"):
                 a.append("--js-runtimes node")
             if SETTINGS["cookies_file"]:
@@ -33,6 +35,8 @@ def _get(fmt="mp3", bitrate="192"):
             s = {"format": fmt, "bitrate": (bitrate + "k") if bitrate.isdigit() else "auto",
                  "audio_providers": ["youtube-music", "youtube"], "threads": 1,
                  "simple_tui": True, "overwrite": "skip"}
+            if HAS_FFMPEG and FFMPEG_PATH:
+                s["ffmpeg"] = FFMPEG_PATH
             if args:
                 s["yt_dlp_args"] = args
             _client[key] = Spotdl(client_id=DEFAULT_CONFIG["client_id"],

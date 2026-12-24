@@ -1,4 +1,4 @@
-import os, re, shutil, threading, time, queue, itertools
+import os, re, shutil, subprocess, threading, time, queue, itertools
 import yt_dlp, json, datetime
 from . import spotify
 from .store import Store, data_dir
@@ -6,7 +6,60 @@ from .store import Store, data_dir
 VIDEO_QUALITIES = ["best", "2160", "1440", "1080", "720", "480", "360", "240"]
 AUDIO_FORMATS = ["mp3", "m4a", "opus", "best"]
 AUDIO_BITRATES = ["320", "256", "192", "128"]
-HAS_FFMPEG = shutil.which("ffmpeg") is not None
+def _ffmpeg_candidates():
+    """ffmpeg locations in priority order: explicit override, the copy bundled
+    in the Snap ($SNAP/usr/bin/ffmpeg), then whatever is on PATH."""
+    out = []
+    env = os.environ.get("TUNEGET_FFMPEG")
+    if env:
+        out.append(env)
+    snap = os.environ.get("SNAP")
+    if snap:
+        bundled = os.path.join(snap, "usr", "bin", "ffmpeg")
+        if os.path.isfile(bundled):
+            out.append(bundled)
+    found = shutil.which("ffmpeg")
+    if found:
+        out.append(found)
+    seen, uniq = set(), []
+    for c in out:
+        if c not in seen:
+            seen.add(c); uniq.append(c)
+    return uniq
+
+
+def _ffmpeg_runnable(path):
+    """True only if ffmpeg actually runs. shutil.which() alone is not enough:
+    a staged ffmpeg whose libraries fail under strict confinement is found by
+    which() but yt-dlp then aborts merging with 'ffmpeg is not installed'."""
+    if not path:
+        return False
+    try:
+        r = subprocess.run([path, "-hide_banner", "-version"],
+                           capture_output=True, text=True, timeout=15)
+        return r.returncode == 0 and "ffmpeg version" in (r.stdout + r.stderr)
+    except Exception:
+        return False
+
+
+def _resolve_ffmpeg():
+    for cand in _ffmpeg_candidates():
+        if _ffmpeg_runnable(cand):
+            return cand
+    return None
+
+
+FFMPEG_PATH = _resolve_ffmpeg()
+HAS_FFMPEG = FFMPEG_PATH is not None
+# Directory yt-dlp should look in for ffmpeg + ffprobe (--ffmpeg-location),
+# so merging never depends on PATH inside the Snap.
+FFMPEG_LOCATION = (os.path.dirname(os.path.abspath(FFMPEG_PATH))
+                   if FFMPEG_PATH else None)
+FFPROBE_PATH = None
+if FFMPEG_LOCATION:
+    _probe = next((os.path.join(FFMPEG_LOCATION, n) for n in ("ffprobe", "ffprobe.exe")
+                   if os.path.isfile(os.path.join(FFMPEG_LOCATION, n))), None)
+    FFPROBE_PATH = _probe or shutil.which("ffprobe")
 SETTINGS = {"cookies_file": None, "cookies_browser": None, "ratelimit": None, "embed": True, "chapters": True, "skip_known": True, "proxy": None}  # optional, helps when YouTube asks "confirm you're not a bot"
 def _settings_path():
     return os.path.join(data_dir(), "settings.json")
@@ -42,6 +95,8 @@ class _Quiet:
 def _base_opts():
     o = {"logger": _Quiet(), "quiet": True, "no_warnings": True, "noprogress": True, "retries": 5,
          "fragment_retries": 5, "ignoreerrors": False, "nocheckcertificate": False}
+    if HAS_FFMPEG and FFMPEG_LOCATION:
+        o["ffmpeg_location"] = FFMPEG_LOCATION
     if shutil.which("node"):
         o["js_runtimes"] = {"node": {}}
     if SETTINGS["cookies_file"]:
@@ -185,12 +240,12 @@ def parse_import_list(text):
 
 
 def diagnostics():
-    import subprocess
-    d = {"yt_dlp": yt_dlp.version.__version__, "ffmpeg": bool(shutil.which("ffmpeg")), "node": bool(shutil.which("node")),
+    d = {"yt_dlp": yt_dlp.version.__version__, "ffmpeg": HAS_FFMPEG,
+         "ffmpeg_path": FFMPEG_PATH, "node": bool(shutil.which("node")),
          "nvenc": False, "vaapi": False, "spotdl": None}
     if d["ffmpeg"]:
         try:
-            t = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=10).stdout.lower()
+            t = subprocess.run([FFMPEG_PATH, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=10).stdout.lower()
             d["nvenc"] = "nvenc" in t and bool(shutil.which("nvidia-smi"))
             d["vaapi"] = "vaapi" in t and os.path.exists("/dev/dri")
         except Exception:

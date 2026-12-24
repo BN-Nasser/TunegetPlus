@@ -1,3 +1,13 @@
+tunegetplus (1.4.1) noble; urgency=medium
+
+  * Resolve ffmpeg explicitly and verify it actually runs before
+    requesting merged formats; pass ffmpeg_location to yt-dlp/spotdl.
+    Fixes Best-quality merge aborting when ffmpeg is on PATH but not
+    runnable. Snap bundles static ffmpeg/ffprobe instead of staging
+    the Ubuntu ffmpeg library tree.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Thu, 24 Dec 2026 17:00:00 +0200
+
 tunegetplus (1.4.0) noble; urgency=medium
 
   * Premium Rich terminal: `tg <url>` downloads with friendly defaults

@@ -1,6 +1,6 @@
 name: tuneget
 base: core24
-version: "1.4.0"
+version: "1.4.1"
 summary: Download YouTube & Spotify — preview, pick quality, done
 description: |
   Tuneget+ downloads YouTube videos and playlists and Spotify playlists
@@ -43,6 +43,7 @@ apps:
       - browser-support
     environment:
       PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/tunegetplus
+      TUNEGET_FFMPEG: $SNAP/usr/bin/ffmpeg
   tuneget-cli:
     command: bin/tuneget
     plugs:
@@ -52,6 +53,7 @@ apps:
       - removable-media
     environment:
       PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/tunegetplus
+      TUNEGET_FFMPEG: $SNAP/usr/bin/ffmpeg
 
   tg:
     command: bin/tg
@@ -62,14 +64,13 @@ apps:
       - removable-media
     environment:
       PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/tunegetplus
+      TUNEGET_FFMPEG: $SNAP/usr/bin/ffmpeg
 
 parts:
   tuneget:
     plugin: python
     source: tuneget-app
     python-requirements: [requirements.txt]
-    stage-packages:
-      - ffmpeg
     prime:
       - -usr/share/doc/**
       - -usr/share/man/**
@@ -100,6 +101,33 @@ parts:
          "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/tuneget.png"
       sed -i 's|^Exec=.*|Exec=tuneget ui|' \
          "$CRAFT_PART_INSTALL/usr/share/applications/tuneget.desktop"
+
+  # Static ffmpeg + ffprobe (yt-dlp/FFmpeg-Builds, pinned + checksum).
+  # Do NOT stage the Ubuntu ffmpeg package here: its SDL/GL/Pulse/X11
+  # library tree (~400MB uncompressed) can be found on PATH yet fail to
+  # run under strict confinement, and yt-dlp then aborts Best-quality
+  # downloads with "merging of multiple formats but ffmpeg is not
+  # installed". The static build has no library tree to break.
+  ffmpeg:
+    plugin: dump
+    source:
+      - on amd64: https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-12-23-20-07/ffmpeg-N-130654-g60d0ee1d1e-linux64-gpl.tar.xz
+      - on arm64: https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-12-23-20-07/ffmpeg-N-130654-g60d0ee1d1e-linuxarm64-gpl.tar.xz
+    source-checksum:
+      - on amd64: sha256/655fedb21033f96b41ba31fbb8f94292cfeedc5ba0a0eda06029b6f60b58f9fe
+      - on arm64: sha256/e1686797031e1303d123a9c7577b8120ca9c87772ee72977fadd54763029f19a
+    override-build: |
+      mkdir -p "$CRAFT_PART_INSTALL/usr/bin"
+      cp "$CRAFT_PART_SRC"/*/bin/ffmpeg "$CRAFT_PART_SRC"/*/bin/ffprobe \
+         "$CRAFT_PART_INSTALL/usr/bin/"
+      chmod +x "$CRAFT_PART_INSTALL/usr/bin/ffmpeg" \
+               "$CRAFT_PART_INSTALL/usr/bin/ffprobe"
+      # Fail the build if the bundled binaries do not actually run.
+      "$CRAFT_PART_INSTALL/usr/bin/ffmpeg" -hide_banner -version | head -1
+      "$CRAFT_PART_INSTALL/usr/bin/ffprobe" -hide_banner -version | head -1
+    prime:
+      - usr/bin/ffmpeg
+      - usr/bin/ffprobe
 
 platforms:
   amd64:
