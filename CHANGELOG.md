@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.6.1 — 2026-12-24 (reuse existing dependencies, background updates)
+- An existing dependency is never downloaded again: a runnable system /
+  custom ffmpeg+ffprobe and a current system yt-dlp are reused as-is
+  (newest runnable copy wins, version compared for real; a working copy
+  with an unparseable version is used, never force-replaced). Only a
+  genuinely old copy (ffmpeg older than 6.0, a stale autobuild, an
+  older yt-dlp than the newest wheel) or a missing ffprobe gets a
+  managed update — after first consent / with auto-update on, or via
+  `tg deps update`. No consent prompt when a working copy exists.
+- Dependency updates are premium-background: checking, downloading and
+  staging run in a background thread while the app and downloads keep
+  working; if a download is using ffmpeg, the verified update waits
+  staged and swaps atomically only when idle (yt-dlp activates on next
+  start). Settings → Dependencies and `tg deps status` show a calm
+  checking / downloading % / ready / updated / failed state; a failed
+  background update leaves the working copy untouched.
+
 ## 1.6.0 — 2026-12-24 (external dependencies, small package)
 - ffmpeg/ffprobe are no longer bundled in the Snap (the 1.4.1 static copy
   is removed) nor required by the .deb (now only Recommends). Tuneget

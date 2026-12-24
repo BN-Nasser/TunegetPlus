@@ -3,8 +3,10 @@ import json, datetime
 from . import deps, spotify
 from .store import Store, data_dir
 
-# External yt-dlp (user-managed, auto-updated) wins over the bundled
-# baseline; a broken external copy falls back to the baseline.
+# The newest existing yt-dlp (user-managed or the user's own system
+# package) wins over the bundled baseline; a broken external copy
+# falls back to the baseline. A current existing copy is never
+# downloaded again.
 _EXTERNAL_YT_DLP = deps.activate_external_yt_dlp()
 try:
     import yt_dlp
@@ -250,7 +252,7 @@ def diagnostics():
     except Exception:
         pass
     d = {"yt_dlp": yt_dlp.version.__version__,
-         "yt_dlp_source": "external" if _EXTERNAL_YT_DLP else "bundled",
+         "yt_dlp_source": deps.ACTIVE_YT_DLP_SOURCE,
          "ffmpeg": HAS_FFMPEG, "ffmpeg_path": FFMPEG_PATH,
          "ffmpeg_version": FFMPEG_VERSION, "ffmpeg_source": FFMPEG_SOURCE,
          "ffprobe_path": FFPROBE_PATH,

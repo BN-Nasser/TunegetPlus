@@ -71,6 +71,23 @@ class DepsTestCase(unittest.TestCase):
         # isolate from the host ffmpeg unless a test says otherwise
         for k in ("TUNEGET_FFMPEG", "SNAP_USER_DATA"):
             os.environ.pop(k, None)
+        # isolate from any system yt-dlp package on the host
+        dirs = mock.patch.object(deps, "_system_yt_dlp_package_dirs",
+                                 return_value=[])
+        dirs.start()
+        self.addCleanup(dirs.stop)
+        # isolate from the host's real ffmpeg (a newer system copy
+        # would correctly win resolution over the fake managed ones)
+        for target, kw in ((deps, {"_known_locations":
+                                   mock.Mock(return_value=[])}),):
+            m = mock.patch.multiple(target, **kw)
+            m.start()
+            self.addCleanup(m.stop)
+        w = mock.patch.object(deps.shutil, "which", return_value=None)
+        w.start()
+        self.addCleanup(w.stop)
+        deps._probe_cache.clear()
+        deps._set_state("idle", "", 0, "", "")
 
 
 class TestDiscovery(DepsTestCase):
@@ -245,15 +262,40 @@ class TestUpdates(DepsTestCase):
                                side_effect=deps.DepsError("offline")):
             checks = deps.check_updates()
             self.assertTrue(checks["ffmpeg"]["update_available"])
-            # busy (a download is running): update must defer
-            r = deps.update_all(busy=lambda: True)
-            self.assertEqual(r.get("skipped"), "busy")
+            # busy (a download is running): the update downloads and
+            # stages in the background but must NOT swap mid-download
+            r = deps.update_all(busy=lambda: True,
+                                opener=_opener(new_payload))
             self.assertEqual(deps.resolve_ffmpeg()["version"], "7.1")
+            self.assertIsNotNone(deps.pending_ffmpeg())
+            self.assertEqual(deps.STATE["state"], "ready")
+            # idle now: the staged copy activates, no re-download
+            self.assertTrue(deps.apply_pending_ffmpeg(
+                busy=lambda: False))
+            self.assertEqual(deps.resolve_ffmpeg()["version"], "7.2")
             r = deps.update_all(opener=_opener(new_payload))
         self.assertEqual(deps.resolve_ffmpeg()["version"], "7.2")
         # previous copy kept for rollback
         self.assertTrue(os.path.isdir(
             os.path.join(self.tmp.name, "ffmpeg", "previous")))
+
+    def test_no_redownload_when_managed_digest_matches_latest(self):
+        # Rolling "latest" release: same archive digest = same build.
+        payload = _ffmpeg_tar("7.1")
+        deps.install_ffmpeg(_offer(payload, tag="autobuild-old"),
+                            opener=_opener(payload))
+        latest = _offer(payload, tag="latest")
+        latest["file"] = "ffmpeg-master-latest-linux64-gpl.tar.xz"
+        with mock.patch.object(deps, "ffmpeg_latest",
+                               return_value=latest), \
+             mock.patch.object(deps, "yt_dlp_latest",
+                               side_effect=deps.DepsError("offline")):
+            checks = deps.check_updates()
+            self.assertFalse(checks["ffmpeg"]["update_available"])
+            r = deps.update_all(opener=lambda req, timeout=None:
+                                (_ for _ in ()).throw(
+                                    AssertionError("downloaded")))
+            self.assertNotIn("ffmpeg", r["updated"])
 
     def test_no_update_when_current(self):
         payload = _ffmpeg_tar("7.1")
@@ -265,6 +307,254 @@ class TestUpdates(DepsTestCase):
                                side_effect=deps.DepsError("offline")):
             checks = deps.check_updates()
         self.assertFalse(checks["ffmpeg"]["update_available"])
+
+
+class TestReuseExisting(DepsTestCase):
+    """Mohamed's rule: an existing dependency is reused, never
+    downloaded again; only a genuinely old copy is updated, and only
+    with consent / auto-update."""
+
+    def _system_ffmpeg(self, version="7.1", ffprobe=True):
+        bindir = os.path.join(self.tmp.name, "sysbin-" + version)
+        os.makedirs(bindir, exist_ok=True)
+        for name in (("ffmpeg", "ffprobe") if ffprobe else ("ffmpeg",)):
+            path = os.path.join(bindir, name)
+            with open(path, "wb") as f:
+                f.write(_fake_bin(name, version))
+            os.chmod(path, 0o755)
+        return bindir
+
+    def _patch_system(self, bindir):
+        return mock.patch.multiple(
+            deps, _known_locations=mock.Mock(return_value=[])), \
+            mock.patch.object(
+                deps.shutil, "which",
+                side_effect=lambda n: os.path.join(bindir, n)
+                if os.path.exists(os.path.join(bindir, n)) else None)
+
+    def _no_download(self):
+        def boom(req, timeout=None):
+            raise AssertionError("download attempted")
+        return boom
+
+    def test_existing_current_ffmpeg_no_download_no_prompt(self):
+        bindir = self._system_ffmpeg("7.1")
+        a, b = self._patch_system(bindir)
+        with a, b:
+            st = deps.status()
+            self.assertTrue(st["ffmpeg"]["found"])
+            self.assertEqual(st["ffmpeg"]["source"], "system")
+            self.assertFalse(st["needs_consent"])  # no prompt
+            self.assertIsNone(st["ffmpeg"]["install_offer"])
+            with mock.patch.object(deps, "yt_dlp_latest",
+                                   side_effect=deps.DepsError("offline")):
+                r = deps.install_all(opener=self._no_download())
+            self.assertEqual(r["ffmpeg"]["version"], "7.1")
+
+    def test_existing_newer_than_managed_wins(self):
+        payload = _ffmpeg_tar("7.1")
+        deps.install_ffmpeg(_offer(payload), opener=_opener(payload))
+        bindir = self._system_ffmpeg("8.0")
+        a, b = self._patch_system(bindir)
+        with a, b:
+            r = deps.resolve_ffmpeg()
+        self.assertEqual((r["source"], r["version"]), ("system", "8.0"))
+
+    def test_managed_newer_than_system_wins(self):
+        payload = _ffmpeg_tar("8.0")
+        deps.install_ffmpeg(_offer(payload), opener=_opener(payload))
+        bindir = self._system_ffmpeg("7.1")
+        a, b = self._patch_system(bindir)
+        with a, b:
+            r = deps.resolve_ffmpeg()
+        self.assertEqual((r["source"], r["version"]), ("managed", "8.0"))
+
+    def test_existing_older_no_consent_no_download(self):
+        bindir = self._system_ffmpeg("5.1")
+        a, b = self._patch_system(bindir)
+        latest = _offer(_ffmpeg_tar("7.2"), tag="new")
+        with a, b, mock.patch.object(deps, "ffmpeg_latest",
+                                     return_value=latest), \
+             mock.patch.object(deps, "yt_dlp_latest",
+                               side_effect=deps.DepsError("offline")):
+            checks = deps.check_updates()
+            self.assertTrue(checks["ffmpeg"]["update_available"])
+            # auto-update without consent: nothing happens
+            r = deps.update_all(auto=True, opener=self._no_download())
+            self.assertEqual(r.get("skipped"),
+                             "no-consent-or-auto-update-off")
+            self.assertEqual(deps.resolve_ffmpeg()["version"], "5.1")
+            self.assertIsNone(deps.maybe_auto_update_async())
+
+    def test_existing_older_with_consent_updates_once(self):
+        bindir = self._system_ffmpeg("5.1")
+        a, b = self._patch_system(bindir)
+        new_payload = _ffmpeg_tar("7.2")
+        latest = _offer(new_payload, tag="new")
+        deps._update_state(consent=True, auto_update=True, last_check=0)
+        with a, b, mock.patch.object(deps, "ffmpeg_latest",
+                                     return_value=latest), \
+             mock.patch.object(deps, "yt_dlp_latest",
+                               side_effect=deps.DepsError("offline")):
+            r = deps.update_all(auto=True, opener=_opener(new_payload))
+            self.assertIn("ffmpeg", r["updated"])
+            self.assertEqual(deps.resolve_ffmpeg()["version"], "7.2")
+            # second run: current now, no download at all
+            r = deps.update_all(auto=True, opener=self._no_download())
+            self.assertNotIn("ffmpeg", r["updated"])
+
+    def test_unparseable_version_working_copy_is_used(self):
+        bindir = os.path.join(self.tmp.name, "weirdbin")
+        os.makedirs(bindir)
+        for name in ("ffmpeg", "ffprobe"):
+            path = os.path.join(bindir, name)
+            with open(path, "w") as f:
+                f.write("#!/bin/sh\necho '%s custom-build ready'\n"
+                        % name)
+            os.chmod(path, 0o755)
+        a, b = self._patch_system(bindir)
+        with a, b:
+            st = deps.status()
+            self.assertTrue(st["ffmpeg"]["found"])
+            self.assertEqual(st["ffmpeg"]["version"], "unknown")
+            self.assertFalse(st["needs_consent"])
+            self.assertFalse(deps.ffmpeg_update_needed("unknown"))
+            with mock.patch.object(deps, "yt_dlp_latest",
+                                   side_effect=deps.DepsError("offline")):
+                deps.install_all(opener=self._no_download())
+
+    def test_ffmpeg_without_ffprobe_pairs_or_offers(self):
+        bindir = self._system_ffmpeg("7.1", ffprobe=False)
+        a, b = self._patch_system(bindir)
+        with a, b:
+            st = deps.status()
+            self.assertTrue(st["ffmpeg"]["found"])
+            self.assertTrue(st["ffmpeg"]["ffprobe_missing"])
+            self.assertTrue(st["needs_consent"])  # offer the pair
+            # consent: managed pair installed; existing ffmpeg (same
+            # version, system preferred on tie) pairs with managed
+            # ffprobe afterwards
+            payload = _ffmpeg_tar("7.1")
+            with mock.patch.object(
+                    deps, "ffmpeg_install_offer",
+                    return_value=_offer(payload)), \
+                 mock.patch.object(deps, "yt_dlp_latest",
+                                   side_effect=deps.DepsError("offline")):
+                deps.install_all(opener=_opener(payload))
+            r = deps.resolve_ffmpeg()
+            self.assertTrue(r["ffprobe"])
+            self.assertIn("current", r["ffprobe"])
+
+    def test_yt_dlp_current_existing_no_download(self):
+        info = {"version": "2020.1.1",
+                "url": "https://example.invalid/yt_dlp.whl",
+                "size": 10, "sha256": "0" * 64,
+                "file": "yt_dlp.whl", "source": "test"}
+        with mock.patch.object(deps, "_bundled_yt_dlp_version",
+                               return_value="2020.1.1"), \
+             mock.patch.object(deps.shutil, "which", return_value=None):
+            rec = deps.install_yt_dlp(info, opener=self._no_download())
+        self.assertEqual(rec["skipped"], "already-current")
+
+    def test_yt_dlp_system_package_reused_and_activated(self):
+        root = os.path.join(self.tmp.name, "site-packages")
+        os.makedirs(os.path.join(root, "yt_dlp"))
+        with open(os.path.join(root, "yt_dlp", "version.py"), "w") as f:
+            f.write("__version__ = '2099.5.5'\n")
+        with mock.patch.object(deps, "_system_yt_dlp_package_dirs",
+                               return_value=[root]), \
+             mock.patch.object(deps.shutil, "which", return_value=None), \
+             mock.patch.object(deps, "_bundled_yt_dlp_version",
+                               return_value="2020.1.1"):
+            eff = deps.effective_yt_dlp()
+            self.assertEqual((eff["version"], eff["source"]),
+                             ("2099.5.5", "system"))
+            path = deps.activate_external_yt_dlp()
+            try:
+                self.assertEqual(path, root)
+                self.assertEqual(deps.ACTIVE_YT_DLP_SOURCE, "system")
+            finally:
+                if root in sys.path:
+                    sys.path.remove(root)
+            # and a download of the same version is refused as duplicate
+            info = {"version": "2099.5.5",
+                    "url": "https://example.invalid/yt_dlp.whl",
+                    "size": 10, "sha256": "0" * 64,
+                    "file": "yt_dlp.whl", "source": "test"}
+            rec = deps.install_yt_dlp(info, opener=self._no_download())
+            self.assertEqual(rec["skipped"], "already-current")
+
+
+class TestBackgroundUpdate(DepsTestCase):
+    """Premium background updates: never block, never swap mid-use,
+    failure leaves the working copy alone, status reflects progress."""
+
+    def test_background_failure_keeps_working_copy(self):
+        payload = _ffmpeg_tar("7.1")
+        deps.install_ffmpeg(_offer(payload, tag="old"),
+                            opener=_opener(payload))
+        latest = _offer(_ffmpeg_tar("7.2"), tag="new")
+
+        def boom(req, timeout=None):
+            raise OSError("network down")
+        with mock.patch.object(deps, "ffmpeg_latest",
+                               return_value=latest), \
+             mock.patch.object(deps, "yt_dlp_latest",
+                               side_effect=deps.DepsError("offline")):
+            r = deps.update_all(opener=boom, background=True)
+        self.assertIn("ffmpeg", r["errors"])
+        self.assertEqual(deps.resolve_ffmpeg()["version"], "7.1")
+        self.assertEqual(deps.STATE["state"], "error")
+        self.assertTrue(deps.status()["ffmpeg"]["found"])
+
+    def test_status_reflects_checking_and_ready(self):
+        payload = _ffmpeg_tar("7.1")
+        deps.install_ffmpeg(_offer(payload, tag="old"),
+                            opener=_opener(payload))
+        new_payload = _ffmpeg_tar("7.2")
+        latest = _offer(new_payload, tag="new")
+        seen = []
+        orig = deps._set_state
+
+        def spy(state, *a, **kw):
+            seen.append(state)
+            return orig(state, *a, **kw)
+        with mock.patch.object(deps, "_set_state", spy), \
+             mock.patch.object(deps, "ffmpeg_latest",
+                               return_value=latest), \
+             mock.patch.object(deps, "yt_dlp_latest",
+                               side_effect=deps.DepsError("offline")):
+            deps.update_all(busy=lambda: True,
+                            opener=_opener(new_payload), background=True)
+        self.assertIn("checking", seen)
+        self.assertIn("downloading", seen)
+        st = deps.status()
+        self.assertEqual(st["install_state"]["state"], "ready")
+        self.assertEqual(st["ffmpeg"]["pending_version"], "7.2")
+        self.assertEqual(st["ffmpeg"]["version"], "7.1")  # still in use
+
+    def test_auto_update_thread_does_not_block_caller(self):
+        import threading
+        payload = _ffmpeg_tar("7.1")
+        deps.install_ffmpeg(_offer(payload, tag="old"),
+                            opener=_opener(payload))
+        deps._update_state(consent=True, auto_update=True, last_check=0,
+                           ffmpeg={"version": "7.1", "tag": "old",
+                                   "installed_at": 0})
+        gate = threading.Event()
+
+        def slow_latest(opener=None):
+            gate.wait(10)
+            raise deps.DepsError("offline")
+        with mock.patch.object(deps, "ffmpeg_latest", slow_latest), \
+             mock.patch.object(deps, "yt_dlp_latest",
+                               side_effect=deps.DepsError("offline")):
+            t = deps.maybe_auto_update_async(busy=lambda: False)
+            self.assertIsNotNone(t)
+            self.assertTrue(t.is_alive())  # caller already returned
+            gate.set()
+            t.join(10)
+        self.assertFalse(t.is_alive())
 
 
 class TestFallback(DepsTestCase):

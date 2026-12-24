@@ -107,36 +107,33 @@ class H(BaseHTTPRequestHandler):
 
     def _route(self, d):
         p, S = self.path, self._send
-        if p == "/api/deps/install":
-            # The click IS the consent: download verified ffmpeg (if
-            # missing) + newest yt-dlp into the user folder, in background.
-            if deps.STATE.get("state") in ("downloading", "installing"):
+        if p in ("/api/deps/install", "/api/deps/update",
+                 "/api/deps/check"):
+            # Always background: the click is consent, but checking /
+            # downloading / staging must never block the UI or a running
+            # download. Existing current copies are reused (no download);
+            # the ffmpeg swap waits for an idle moment.
+            if deps.STATE.get("state") in ("checking", "downloading",
+                                           "installing"):
                 return S(200, deps.status())
+            busy = lambda: MGR is not None and any(  # noqa: E731
+                j["state"] in ("downloading", "processing")
+                for j in MGR.snapshot())
             def work():
                 try:
-                    deps.install_all()
+                    if p == "/api/deps/install":
+                        deps.install_all(busy=busy, background=True)
+                    elif p == "/api/deps/update":
+                        deps.update_all(busy=busy, background=True)
+                    else:
+                        deps.check_updates(background=True)
+                    deps._pending_watcher(busy)
                 except Exception:
                     pass  # error is in deps.STATE for the UI
                 core.refresh_ffmpeg(force=True)
-            threading.Thread(target=work, daemon=True).start()
+            threading.Thread(target=work, daemon=True,
+                             name="deps-background").start()
             return S(200, deps.status())
-        if p == "/api/deps/update":
-            if deps.STATE.get("state") in ("downloading", "installing"):
-                return S(200, deps.status())
-            def work():
-                try:
-                    deps.update_all(busy=lambda: MGR is not None and any(
-                        j["state"] in ("downloading", "processing")
-                        for j in MGR.snapshot()))
-                    if not deps.load_state().get("yt_dlp"):
-                        deps.install_yt_dlp()
-                except Exception:
-                    pass
-                core.refresh_ffmpeg(force=True)
-            threading.Thread(target=work, daemon=True).start()
-            return S(200, deps.status())
-        if p == "/api/deps/check":
-            return S(200, deps.check_updates())
         if p == "/api/deps/decline":
             deps.decline(); return S(200, deps.status())
         if p == "/api/deps/settings":

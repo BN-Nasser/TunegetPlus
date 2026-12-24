@@ -1,17 +1,29 @@
 # External dependencies — small package, user-installed tools
 
 Tuneget is deliberately small. Heavy or fast-moving tools are **not bundled**
-into the Snap, the `.deb`, or the Windows `.exe`. On first need Tuneget asks
-the user, then installs a verified copy **for that user** (no admin/sudo)
-and connects to it. After that first consent, managed copies are kept up to
-date automatically.
+into the Snap, the `.deb`, or the Windows `.exe`.
+
+**Existing copies are reused, never downloaded again.** If a runnable,
+current ffmpeg/ffprobe or yt-dlp already exists on the machine, Tuneget
+uses it as-is — no download, no setup prompt. Only a genuinely old copy
+(ffmpeg older than 6.0, an FFmpeg-Builds autobuild older than the latest
+autobuild, a yt-dlp older than the newest PyPI wheel), a missing ffprobe,
+or a completely missing ffmpeg triggers a download — and then only after
+the user agrees (first consent), with auto-update enabled, or via
+`tg deps update`. A working copy whose version string cannot be parsed
+is used as-is; Tuneget never force-replaces it.
+
+When a download is needed, Tuneget asks first, then installs a verified
+copy **for that user** (no admin/sudo) and connects to it. After that
+first consent, copies are kept up to date automatically **in the
+background** (below).
 
 ## What lives where, and why
 
 | Dependency | In the package? | How it is obtained | Updates |
 |---|---|---|---|
-| **ffmpeg + ffprobe** (~65 MB download on Linux, ~206 MB on Windows) | **No** — removed from the Snap in 1.6.0, only `Recommends:` in the `.deb`, never in the `.exe` | Existing system/custom ffmpeg if runnable; otherwise, after the user agrees, a pinned build from [yt-dlp/FFmpeg-Builds](https://github.com/yt-dlp/FFmpeg-Builds) (the builds yt-dlp recommends), SHA-256 verified | Automatic after consent: latest FFmpeg-Builds release, verified against the SHA-256 digest GitHub publishes for the asset |
-| **yt-dlp** (3.2 MB wheel, changes often) | Small pure-Python **baseline only**, so the very first run works before consent/offline | Newest wheel from [PyPI](https://pypi.org/project/yt-dlp/), SHA-256 verified, import-tested, installed for the user and put first on `sys.path` on the next start | Automatic after consent; a broken external copy falls back to the bundled baseline |
+| **ffmpeg + ffprobe** (~65 MB download on Linux, ~206 MB on Windows) | **No** — removed from the Snap in 1.6.0, only `Recommends:` in the `.deb`, never in the `.exe` | Existing system/custom ffmpeg if runnable and current (reused, never re-downloaded); otherwise, after the user agrees, a pinned build from [yt-dlp/FFmpeg-Builds](https://github.com/yt-dlp/FFmpeg-Builds) (the builds yt-dlp recommends), SHA-256 verified | Automatic after consent: latest FFmpeg-Builds release, verified against the SHA-256 digest GitHub publishes for the asset |
+| **yt-dlp** (3.2 MB wheel, changes often) | Small pure-Python **baseline only**, so the very first run works before consent/offline | An existing current system yt-dlp (pip/pipx/apt/Homebrew) is reused and put first on `sys.path`; only when every existing copy is older is the newest wheel from [PyPI](https://pypi.org/project/yt-dlp/) downloaded, SHA-256 verified, import-tested, installed for the user and activated on the next start | Automatic after consent; a broken external copy falls back to the bundled baseline |
 | **spotdl** | Yes — bundled library | Shipped with Tuneget | With Tuneget releases. spotdl is a library API with a large native dependency tree (curl_cffi, rapidfuzz, pydantic-core, …); moving it into a user-managed venv would risk breaking Spotify, and the package already prunes its heavy optional parts (Pillow, pymongo, redis, spotdl-web). This is the one deliberate exception. |
 | **rich** and other small Python libraries | Yes | Shipped with Tuneget | With Tuneget releases; removing them would break first run for a negligible saving |
 
@@ -36,9 +48,16 @@ binary that exists but cannot load its libraries is treated as missing
 (that exact failure caused "merging of multiple formats but ffmpeg is not
 installed" in the Snap before).
 
-Discovery order: `TUNEGET_FFMPEG` → user-picked path → user-managed copy →
-`PATH` → well-known locations (`/usr/bin`, Homebrew, WinGet links,
-Chocolatey, Scoop, …).
+Discovery: `TUNEGET_FFMPEG` and a user-picked path win outright (your
+explicit choice). Otherwise the user-managed copy, `PATH` and well-known
+locations (`/usr/bin`, Homebrew, WinGet links, Chocolatey, Scoop, …) are
+all probed and the **newest runnable version wins** — ties prefer the
+system copy you already have. ffprobe is paired from the same folder,
+then `PATH`, known locations, then the managed copy, so an existing
+ffmpeg without ffprobe reuses any ffprobe that already exists; only if
+no ffprobe exists anywhere does Tuneget offer the verified managed pair
+(the archive is the verified source for both; your newer ffmpeg still
+stays in use afterwards, paired with the managed ffprobe).
 
 **Snap note:** strict confinement cannot reliably execute the *host's*
 ffmpeg, so under Snap the managed copy is installed into the Snap's user
@@ -66,15 +85,26 @@ fails its check, the previous copy is restored.
 ## Automatic updates
 
 After the first consent, Tuneget checks for dependency updates at most
-once a day, in the background, and **never while a download is running**.
-yt-dlp updates whenever a newer wheel appears; the managed ffmpeg
-(~65 MB download, ~345 MB installed on Linux) auto-updates at most
-monthly, because FFmpeg-Builds publishes a new autobuild every day and
-re-downloading it daily would be wasteful. `tg deps update` always
-applies the newest build immediately.
-Only managed copies are updated — a system ffmpeg belongs to your package
-manager and is never touched. yt-dlp updates take effect on the next
-Tuneget start.
+once a day. **Checking, downloading and staging run in a background
+thread — the app window, the terminal and running downloads are never
+blocked or frozen.** If a video download is using the current ffmpeg,
+the verified new copy waits staged (`ffmpeg/pending`) and the atomic
+swap happens only once nothing is running (a watcher applies it then,
+or the next start/update does); yt-dlp always activates on the next
+start. Settings → Dependencies and `tg deps status` show a calm state
+line (checking / downloading in the background % / ready, activates
+when idle / updated / failed) with one light toast on completion — no
+popups, no modals. A failed background update leaves the working copy
+untouched (rollback) and is reported only there.
+
+yt-dlp updates whenever a newer wheel appears **and** every existing
+copy is older; the managed ffmpeg (~65 MB download, ~345 MB installed
+on Linux) auto-updates at most monthly, because FFmpeg-Builds publishes
+a new autobuild every day and re-downloading it daily would be
+wasteful. `tg deps update` always applies the newest build immediately.
+A current system ffmpeg belongs to your package manager and is never
+touched or duplicated; a genuinely old one is updated via a managed
+copy alongside it, never by modifying the system copy.
 
 Turn it off (or back on) in **Settings & health → Dependencies →
 Update automatically**, or:
@@ -88,7 +118,7 @@ tg deps --auto-update
 
 ```bash
 tg deps            # status: versions, sources, folder, last check
-tg deps install    # consent + install ffmpeg (if missing) and newest yt-dlp
+tg deps install    # consent + install only what is missing/old (existing current copies are reused)
 tg deps update     # update managed copies now
 tg deps check      # check for updates, download nothing
 tg deps --ffmpeg-path /usr/bin/ffmpeg   # use an existing ffmpeg

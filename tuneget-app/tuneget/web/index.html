@@ -219,6 +219,12 @@ table.fmt tr:hover td{background:var(--panel2)}
 <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
 
 <script>
+/* If WebKit storage is unavailable, fall back to in-memory so the whole
+   UI (including Dependencies) still loads instead of dying at boot. */
+try{localStorage.getItem('__t')}catch(e){const m={};
+ Object.defineProperty(window,'localStorage',{value:{
+  getItem:k=>(k in m?m[k]:null),setItem:(k,v)=>{m[k]=String(v)},
+  removeItem:k=>{delete m[k]}}})}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json());
@@ -660,7 +666,7 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---------- external dependencies ---------- */
-let DEPS=null,depsTimer=null;
+let DEPS=null,depsTimer=null,depsLastState='';
 function depRow(ok,title,detail){
  return `<div class="deprow"><span class="depdot ${ok?'y':''}"></span>
   <div class="grow"><b>${esc(title)}</b><small>${esc(detail)}</small></div></div>`;
@@ -672,15 +678,21 @@ function depsHTML(d){
    ff.found?(`${ff.source} · ${ff.path}`)
      :(offer?`Not installed. Verified download ~${Math.round(offer.size/1e6)} MB from ${offer.source} (~${Math.round((offer.installed_size||0)/1e6)} MB installed), for your user in ${offer.dest} (no admin). Until then: pre-merged / original-audio fallback.`
             :`Not installed. Install it with: ${ff.system_hint} — Tuneget will find it automatically.`));
- h+=depRow(true,'yt-dlp '+(yd.external_version||yd.bundled_version||''),
-   yd.external_version?`User-managed copy in ${yd.external_path}, kept up to date from PyPI.`
-     :'Bundled baseline so first run works; “Install / update” adds the newest PyPI copy for your user, auto-updated after that.');
+ const ydSrc={'managed':`User-managed copy in ${yd.effective_path}, kept up to date from PyPI in the background.`,
+   'system':'Your existing system copy — reused as-is, never downloaded again.',
+   'bundled':'Bundled baseline so first run works; a newer copy is fetched in the background only when one exists.'}[yd.effective_source]||'';
+ h+=depRow(true,'yt-dlp '+(yd.effective_version||yd.bundled_version||''),ydSrc);
+ if(ff.ffprobe_missing)h+=`<p class="hint">ffprobe is missing — “Install / update” adds the verified managed pair in the background; your existing ffmpeg stays in use.</p>`;
+ if(ff.pending_version)h+=`<p class="hint">ffmpeg ${esc(ff.pending_version)} is downloaded and ready — it activates when the current download finishes.</p>`;
  h+=depRow(!!sp.version,'spotdl '+(sp.version||'missing'),sp.note);
  h+=`<p class="hint">Folder: <span class="mono">${esc(d.root)}</span> · Auto-update ${d.auto_update?'on':'off'} · Last check: ${d.last_check?new Date(d.last_check*1000).toLocaleString():'never'}${d.ffmpeg.snap_note?' · Snap note: strict confinement cannot reliably use the host ffmpeg, so the managed copy lives in the Snap user data folder — still outside the snap package.':''}</p>`;
  const st=d.install_state||{};
- if(st.state=='downloading'||st.state=='installing')
-   h+=`<div class="bar"><i style="width:${st.pct||0}%"></i></div><p class="hint">${esc(st.message||'Working…')} ${st.pct||0}%</p>`;
- else if(st.state=='error')h+=`<div class="msg">${esc(st.error||'Install failed')} — previous copies still work.</div>`;
+ if(st.state=='checking')
+   h+=`<p class="hint">Checking for dependency updates in the background…</p>`;
+ else if(st.state=='downloading'||st.state=='installing')
+   h+=`<div class="bar"><i style="width:${st.pct||0}%"></i></div><p class="hint">${esc(st.message||'Working…')} ${st.pct||0}% — in the background, downloads keep working.</p>`;
+ else if(st.state=='ready')h+=`<p class="hint" style="color:var(--ok)">${esc(st.message||'Update ready — activates when idle / on next start.')}</p>`;
+ else if(st.state=='error')h+=`<div class="msg">${esc(st.error||'Update failed')} — current copies still work.</div>`;
  else if(st.state=='done')h+=`<p class="hint" style="color:var(--ok)">${esc(st.message||'Done.')}</p>`;
  return h;
 }
@@ -690,7 +702,11 @@ async function depsLoad(){
  const auto=$('depsauto');if(auto)auto.checked=!!DEPS.auto_update;
  const st=DEPS.install_state||{};
  clearTimeout(depsTimer);
- if(st.state=='downloading'||st.state=='installing')depsTimer=setTimeout(depsLoad,800);
+ if(['checking','downloading','installing','ready'].includes(st.state))
+   depsTimer=setTimeout(depsLoad,1000);
+ if(st.state=='done'&&depsLastState&&depsLastState!='done'&&st.background)
+   toast(st.message||'Dependencies updated in the background');
+ depsLastState=st.state||'';
  return DEPS;
 }
 async function depsInstall(){
@@ -699,12 +715,18 @@ async function depsInstall(){
  if(b)b.disabled=false;health();
 }
 async function depsCheck(){
- const m=$('depsmsg');if(m){m.className='msg';m.textContent='Checking…'}
- try{const r=await post('/api/deps/check',{});
+ const m=$('depsmsg');if(m){m.className='msg';m.textContent='Checking in the background…'}
+ try{await post('/api/deps/check',{});
+  for(let i=0;i<60;i++){const d=await depsLoad();
+   if(!d||(d.install_state||{}).state!='checking')break;
+   await new Promise(r=>setTimeout(r,1000));}
+  const r=(DEPS&&DEPS.last_check_result)||{};
   const up=['ffmpeg','yt_dlp'].filter(k=>r[k]&&r[k].update_available);
-  if(m){m.className='msg '+(up.length?'':'ok');
-   m.textContent=up.length?('Update available: '+up.join(', ')+' — press Install / update.')
-     :'Everything managed is up to date.'}
+  const err=['ffmpeg','yt_dlp'].map(k=>r[k]&&r[k].error).filter(Boolean)[0];
+  if(m){m.className='msg '+(up.length||err?'':'ok');
+   m.textContent=err?('Check failed: '+err)
+     :up.length?('Update available: '+up.join(', ')+' — press Install / update (runs in the background).')
+     :'Everything is up to date — existing copies are reused, nothing to download.'}
  }catch(e){if(m)m.textContent='Check failed: '+e.message}
  depsLoad();
 }
@@ -725,7 +747,7 @@ async function depsFirstRun(){
  const m=$('modal');
  m.innerHTML=`<div class="box"><div class="row" style="margin:0"><b style="font-size:16px">One small setup step</b><span class="sp"></span>
   <button class="iconbtn" onclick="depsLater()">${ic('x')}</button></div>
-  <p style="color:var(--mut)">Tuneget stays small by <b>not bundling ffmpeg</b>. Best quality (merging video+audio) and mp3 conversion need it.</p>
+  <p style="color:var(--mut)">Tuneget stays small by <b>not bundling ffmpeg</b>. Best quality (merging video+audio) and mp3 conversion need it.${d.ffmpeg.ffprobe_missing?' Your ffmpeg was found, but <b>ffprobe is missing</b> — the verified pair below fixes that; your ffmpeg stays in use.':''}</p>
   <p style="color:var(--mut)">Install a verified copy for your user only — no admin password:<br>
   <b>~${Math.round(offer.size/1e6)} MB download</b> (~${Math.round((offer.installed_size||0)/1e6)} MB installed) from ${esc(offer.source)} (SHA-256 checked)<br>
   into <span class="mono">${esc(offer.dest)}</span>.<br>
@@ -744,8 +766,8 @@ async function depsFirstInstall(){
  const poll=async()=>{
   const d=await get('/api/deps');const st=d.install_state||{};
   const box=$('firstrunmsg');
-  if(st.state=='downloading'||st.state=='installing'){
-   if(box)box.innerHTML=`<div class="bar"><i style="width:${st.pct||0}%"></i></div><p class="hint">${esc(st.message||'')} ${st.pct||0}%</p>`;
+  if(['checking','downloading','installing','ready'].includes(st.state)){
+   if(box)box.innerHTML=`<div class="bar"><i style="width:${st.pct||0}%"></i></div><p class="hint">${esc(st.message||'')} ${st.pct||0}% — you can keep using Tuneget.</p>`;
    setTimeout(poll,800);return}
   if(st.state=='error'){if(box)box.innerHTML=`<div class="msg">${esc(st.error||'Install failed')} — fallback stays on; retry in Settings.</div>`;
    b.disabled=false;b.textContent='Try again';return}

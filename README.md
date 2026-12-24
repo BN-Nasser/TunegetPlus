@@ -23,7 +23,7 @@ Paste links, preview exactly what will be fetched (thumbnails included), pick qu
 
 ## Install
 
-Tuneget stays **small**: **ffmpeg** (mp3 conversion, merging best video+audio, subtitles, chapters) is **not bundled** into the program. On first use Tuneget asks, then installs a verified copy for your user (no admin) — or uses an ffmpeg you already have — and keeps it and **yt-dlp** up to date automatically. Without ffmpeg, downloads still work with a pre-merged format / original audio. Details: [docs/DEPENDENCIES.md](tuneget-app/docs/DEPENDENCIES.md). Python 3.9+ is needed for every route except the ready-made executable.
+Tuneget stays **small**: **ffmpeg** (mp3 conversion, merging best video+audio, subtitles, chapters) is **not bundled** into the program. If you already have a current ffmpeg or yt-dlp, Tuneget reuses it and downloads nothing again. Otherwise, on first use it asks, then installs a verified copy for your user (no admin) and keeps dependencies up to date automatically in the background — never blocking the app or a running download. Without ffmpeg, downloads still work with a pre-merged format / original audio. Details: [docs/DEPENDENCIES.md](tuneget-app/docs/DEPENDENCIES.md). Python 3.9+ is needed for every route except the ready-made executable.
 
 ### A. Windows or Linux program (no Python)
 Open the **Releases** page and download `tuneget.exe` (Windows) or `tuneget` (Linux), built by GitHub Actions.

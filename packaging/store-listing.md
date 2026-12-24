@@ -1,4 +1,4 @@
-# Tuneget+ — Store listing (Snap `tuneget`, update to 1.6.0)
+# Tuneget+ — Store listing (Snap `tuneget`, update to 1.6.1)
 
 Snap: https://snapcraft.io/tuneget (publisher Mohamed Nasser)
 Title: Tuneget+
@@ -22,11 +22,14 @@ quality or audio only (mp3, m4a, opus), choose the folder, done.
   `tuneget.tg` alone opens a premium keyboard dashboard;
   `tuneget.tg doctor` checks your setup; `tuneget.tg deps` manages
   dependencies
-- Small by design: ffmpeg is NOT bundled in the snap. On first use Tuneget
-  asks, then installs a verified ffmpeg + ffprobe for your user (in the
-  snap's user data folder, no admin) and keeps it and yt-dlp up to date
-  automatically. Without it, downloads use a pre-merged format. Manage it
-  any time in Settings > Dependencies or with `tuneget.tg deps`.
+- Small by design: ffmpeg is NOT bundled in the snap. If you already
+  have a current ffmpeg or yt-dlp, Tuneget reuses it and downloads
+  nothing again. Otherwise, on first use it asks, then installs a
+  verified ffmpeg + ffprobe for your user (in the snap's user data
+  folder, no admin) and keeps dependencies up to date automatically in
+  the background — never blocking the app or a running download.
+  Without ffmpeg, downloads use a pre-merged format. Manage it any
+  time in Settings > Dependencies or with `tuneget.tg deps`.
 
 Download only content you have the right to download.
 
@@ -40,14 +43,14 @@ Icon: tuneget-app/assets/tuneget-icon-512.png (512x512, graphite #131417 +
 amber #e8a33d + play #f2f0ea — option 1, do not replace)
 
 ## Publish steps (Mohamed's Snapcraft account)
-1. CI builds the 1.6.0 snap artifact (package.yml) for amd64 + arm64 — or
+1. CI builds the 1.6.1 snap artifact (package.yml) for amd64 + arm64 — or
    build locally: `snapcraft` in repo root.
 2. Upload and release to latest/stable (Snapcraft web UI or
-   `snapcraft upload --release=stable tuneget_1.6.0_<arch>.snap`).
+   `snapcraft upload --release=stable tuneget_1.6.1_<arch>.snap`).
 3. Listing tab: paste title/summary/description above, keep the icon and
    screenshots, save. Listing text stays English-only.
 
-> Gate: upload only the 1.6.0 snap built from `main` after this change
+> Gate: upload only the 1.6.1 snap built from `main` after this change
 > lands. Do NOT promote a 1.4.1/1.5.0 build — those bundle ffmpeg inside the
-> snap, which 1.6.0 deliberately removes. Verify the built snap contains
+> snap, which 1.6.0 deliberately removes (kept in 1.6.1). Verify the built snap contains
 > no ffmpeg/ffprobe binary before releasing.

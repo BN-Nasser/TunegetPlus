@@ -466,10 +466,27 @@ def cmd_deps(a, lang="en"):
             print("    " + _deps_offer_text(st).replace("\n", "\n    "))
             print("    or system package: %s" % ff["system_hint"])
         print("  ✓ yt-dlp %s (%s)"
-              % (yd["external_version"] or "bundled baseline",
-                 "user-managed, auto-updated" if yd["external_version"]
-                 else "updates with Tuneget until you run "
-                      "`tg deps install`"))
+              % (yd.get("effective_version") or "bundled baseline",
+                 {"managed": "user-managed, auto-updated",
+                  "system": "your existing system copy — reused, "
+                            "never re-downloaded",
+                  "bundled": "bundled baseline"}.get(
+                      yd.get("effective_source"), "bundled baseline")))
+        if ff.get("ffprobe_missing"):
+            print("  ! ffprobe missing — `tg deps install` adds the "
+                  "managed pair; your ffmpeg stays in use")
+        if ff.get("pending_version"):
+            print("  … ffmpeg %s downloaded in the background; "
+                  "activates when idle / next start"
+                  % ff["pending_version"])
+        ist = st.get("install_state") or {}
+        if ist.get("state") in ("checking", "downloading",
+                                "installing", "ready"):
+            print("  … %s %s%%" % (ist.get("message") or ist["state"],
+                                   ist.get("pct") or 0))
+        elif ist.get("state") == "error":
+            print("  ! last background update failed: %s "
+                  "(current copies still work)" % ist.get("error"))
         print("  ✓ spotdl %s (bundled library)"
               % (st["spotdl"]["version"] or "missing"))
         print("  auto-update: %s · last check: %s"
@@ -486,8 +503,9 @@ def cmd_deps(a, lang="en"):
             for name in ("ffmpeg", "yt_dlp"):
                 x = r.get(name) or {}
                 print("  %s: %s" % (name, x.get("error") or (
-                    "update available" if x.get("update_available")
-                    else "up to date / not managed")))
+                    "update available (%s)" % x.get("reason", "")
+                    if x.get("update_available")
+                    else "up to date — existing copy reused")))
         return 0
     # install / update need explicit consent on a terminal
     st = deps.status()
@@ -510,10 +528,9 @@ def cmd_deps(a, lang="en"):
             deps.install_all()
         else:
             r = deps.update_all()
-            if not deps.load_state().get("yt_dlp"):
-                deps.install_yt_dlp()
-            if r.get("skipped"):
-                print("A download is running; update deferred.")
+            if r.get("skipped") == "already-running":
+                print("A dependency update is already running in the "
+                      "background.")
         _refresh_ffmpeg()
     except Exception as e:
         err("Dependency %s failed: %s" % (action, e),
