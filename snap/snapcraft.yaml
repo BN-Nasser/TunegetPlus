@@ -76,6 +76,8 @@ parts:
     plugin: python
     source: tuneget-app
     python-requirements: [requirements.txt]
+    build-environment:
+      - PYTHONPATH: ""
     stage-packages:
       - python3-gi
       - gir1.2-gtk-3.0
