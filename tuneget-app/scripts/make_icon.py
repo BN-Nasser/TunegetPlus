@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 S = 512
 img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
 d = ImageDraw.Draw(img)
-d.rounded_rectangle([0, 0, S, S], radius=104, fill=(23, 24, 28, 255))
+d.rounded_rectangle([0, 0, S, S], radius=104, fill=(19, 20, 23, 255))
 d.arc([116, 116, 396, 396], start=55, end=485, fill=(232, 163, 61, 255), width=34)
 d.polygon([(216, 176), (338, 248), (216, 320)], fill=(242, 240, 234, 255))
 d.line([(256, 356), (256, 432)], fill=(232, 163, 61, 255), width=32)
