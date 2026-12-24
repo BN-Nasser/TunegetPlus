@@ -96,6 +96,7 @@ parts:
       - -lib/python3.12/site-packages/uvicorn/**
       - -lib/python3.12/site-packages/spotdl/web/**
     override-build: |
+      unset PYTHONPATH
       craftctl default
       python3 "$CRAFT_PROJECT_DIR/packaging/prune_vendor.py" \
         "$CRAFT_PART_INSTALL/lib/python3.12/site-packages" || true
