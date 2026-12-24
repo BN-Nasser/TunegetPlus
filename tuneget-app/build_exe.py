@@ -6,8 +6,7 @@ excl = []
 for m in ["PIL", "pymongo", "bson", "gridfs", "redis", "fastapi", "starlette",
           "uvicorn", "datastar_py", "jinja2", "spotdl.web", "tkinter", "test"]:
     excl += ["--exclude-module", m]
-P.run(["tuneget_app.py", "--name", "tuneget", "--onefile", "--clean", "--strip",
-       "--noupx"] + icon + excl +
+P.run(["tuneget_app.py", "--name", "tuneget", "--onefile", "--clean", "--noupx"] + (["--strip"] if os.name != "nt" else []) + icon + excl +
       ["--add-data", f"tuneget/web{sep}tuneget/web",
        "--collect-submodules", "spotdl", "--collect-all", "yt_dlp",
        "--collect-all", "ytmusicapi", "--collect-all", "syncedlyrics",
