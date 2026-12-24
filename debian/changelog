@@ -1,3 +1,12 @@
+tunegetplus (1.5.0) noble; urgency=medium
+
+  * Native desktop window (pywebview + GTK/WebKit): launching Tuneget
+    opens its own window with icon/title instead of a browser page.
+    `tuneget ui --browser` keeps the old behaviour; automatic browser
+    fallback if no desktop backend is available.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Thu, 24 Dec 2026 17:30:00 +0200
+
 tunegetplus (1.4.1) noble; urgency=medium
 
   * Resolve ffmpeg explicitly and verify it actually runs before

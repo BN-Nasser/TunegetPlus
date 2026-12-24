@@ -328,7 +328,7 @@ class TestShortCommands(unittest.TestCase):
         py = (pathlib.Path(__file__).parent.parent / "pyproject.toml").read_text()
         for name in ("tune", "tg", "tuneget"):
             self.assertIn('%s = "tuneget.cli:main"' % name, py)
-        self.assertIn('version = "1.4.1"', py)
+        self.assertIn('version = "1.5.0"', py)
 
 
 class TestSmartPicker(unittest.TestCase):

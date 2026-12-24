@@ -183,12 +183,29 @@ class H(BaseHTTPRequestHandler):
 ST = {"running": False, "results": [], "current": ""}
 
 
-def serve(port=8765, open_browser=True):
+def serve(port=8765, open_browser=True, use_window=True):
+    """Serve the UI. By default it opens in Tuneget's own desktop window;
+    the browser is only a fallback (or with --browser)."""
     global MGR, SUBS
     MGR = core.Manager()
     SUBS = core.Subscriptions(MGR)
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)  # local only
     url = f"http://127.0.0.1:{port}"
+    if open_browser and use_window:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        from .desktop import open_desktop_window
+        print(f"{APP_NAME} desktop window opening…  (server at {url})")
+        if open_desktop_window(url):  # blocks until the window closes
+            srv.shutdown()
+            return 0
+        # No desktop backend: fall through to the browser, server running.
+        open_window(url)
+        print(f"{APP_NAME} running at {url}  (Ctrl+C to stop)")
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            pass
+        return 0
     print(f"{APP_NAME} running at {url}  (Ctrl+C to stop)")
     if open_browser:
         threading.Timer(0.6, lambda: open_window(url)).start()
@@ -196,3 +213,4 @@ def serve(port=8765, open_browser=True):
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    return 0

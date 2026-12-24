@@ -37,6 +37,8 @@ tuneget ui
 ### C. From a downloaded folder
 Download the code as ZIP, unpack, open `tuneget-app`, then `run.bat` (Windows), `./run.sh` (Linux/macOS) or `pip install .` then `tuneget ui`.
 
+`tuneget ui` opens Tuneget in its own desktop window (icon + title, no browser tab). Prefer the browser? `tuneget ui --browser`.
+
 Install ffmpeg: Windows `winget install ffmpeg` · macOS `brew install ffmpeg` · Debian/Ubuntu `sudo apt install ffmpeg`.
 
 ## Check it works on your machine

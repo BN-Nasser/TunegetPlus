@@ -1,6 +1,6 @@
 name: tuneget
 base: core24
-version: "1.4.1"
+version: "1.5.0"
 summary: Download YouTube & Spotify — preview, pick quality, done
 description: |
   Tuneget+ downloads YouTube videos and playlists and Spotify playlists
@@ -31,6 +31,7 @@ apps:
   tuneget:
     command: bin/tuneget ui
     desktop: usr/share/applications/tuneget.desktop
+    extensions: [gnome]  # GTK/WebKit runtime for the native desktop window
     plugs:
       - network
       - network-bind
@@ -42,8 +43,9 @@ apps:
       - wayland
       - browser-support
     environment:
-      PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/tunegetplus
+      PYTHONPATH: $SNAP/lib/python3.12/site-packages:$SNAP/usr/lib/python3/dist-packages:$SNAP/usr/lib/tunegetplus
       TUNEGET_FFMPEG: $SNAP/usr/bin/ffmpeg
+      WEBKIT_DISABLE_DMABUF_RENDERER: "1"
   tuneget-cli:
     command: bin/tuneget
     plugs:
@@ -71,6 +73,10 @@ parts:
     plugin: python
     source: tuneget-app
     python-requirements: [requirements.txt]
+    stage-packages:
+      - python3-gi
+      - gir1.2-gtk-3.0
+      - gir1.2-webkit2-4.1
     prime:
       - -usr/share/doc/**
       - -usr/share/man/**

@@ -1,3 +1,4 @@
 yt-dlp==2026.12.12
 spotdl==4.6.0
 rich==13.9.4
+pywebview>=5.1,<7

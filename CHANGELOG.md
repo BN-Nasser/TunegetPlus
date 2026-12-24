@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 — 2026-12-24 (desktop window)
+- Tuneget now opens in its own native desktop window (pywebview:
+  GTK/WebKit on Linux, WebView2 on Windows) with the Tuneget icon and
+  title — no browser tab, no address bar. `tuneget ui --browser` opens
+  the browser instead; if no desktop backend exists it falls back to
+  the browser automatically with a clear message.
+
 ## 1.4.1 — 2026-12-24 (Snap ffmpeg fix)
 - Fix Best-quality downloads failing in the Snap with "You have requested
   merging of multiple formats but ffmpeg is not installed": the Ubuntu

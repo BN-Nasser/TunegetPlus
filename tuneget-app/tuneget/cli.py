@@ -170,8 +170,9 @@ def build_parser():
         hd.add_argument("--json", action="store_true", help="raw JSON"); add_common(hd)
     mr = sub.add_parser("media-refresh", help="ask Jellyfin or Plex to rescan")
     mr.add_argument("kind", choices=["jellyfin", "plex"])
-    u = sub.add_parser("ui", help="open the graphical interface in your browser")
+    u = sub.add_parser("ui", help="open the Tuneget desktop window")
     u.add_argument("--port", type=int, default=8765); u.add_argument("--no-open", action="store_true")
+    u.add_argument("--browser", action="store_true", help="open in the browser instead of the desktop window")
     tu = sub.add_parser("tui", help="premium terminal dashboard (keyboard driven)")
     add_common(tu)
     return ap
@@ -579,7 +580,7 @@ def main(argv=None):
 def dispatch(a, lang="en"):
     if a.cmd == "ui":
         from .server import serve
-        return serve(a.port, not a.no_open)
+        return serve(a.port, not a.no_open, use_window=not a.browser)
     if a.cmd == "tui":
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
             print_menu(lang)          # never hang a pipe waiting for keys

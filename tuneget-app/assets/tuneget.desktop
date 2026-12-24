@@ -6,3 +6,4 @@ Exec=tuneget ui
 Icon=tuneget
 Terminal=false
 Categories=AudioVideo;Network;
+StartupWMClass=Tuneget
