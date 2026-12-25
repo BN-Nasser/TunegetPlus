@@ -87,6 +87,10 @@ sys.modules.setdefault("tuneget.core", core)
 
 from tuneget import cli, term, tui  # noqa: E402
 cli.core = core
+# Dependency consent is tested in test_deps; here deps are present.
+cli._real_ensure_download_deps = cli.ensure_download_deps
+cli.ensure_download_deps = lambda a, urls: True
+cli.ensure_ffmpeg_consent = lambda a: True
 
 
 def run(argv):
@@ -274,6 +278,8 @@ class TestTuiState(unittest.TestCase):
         self.assertEqual(tui.handle_key(st, "q"), "quit")
         self.assertFalse(st.running)
 
+    @unittest.skipUnless(term.HAVE_RICH,
+                         "rich is external; not installed here")
     def test_language_toggle(self):
         st = tui.State()
         tui.handle_key(st, "a")
@@ -302,6 +308,8 @@ class TestTuiState(unittest.TestCase):
         self.assertEqual(tui.handle_key(st, "enter"), "confirm-download")
         self.assertEqual(st.screen, "queue")
 
+    @unittest.skipUnless(term.HAVE_RICH,
+                         "rich is external; not installed here")
     def test_dashboard_render(self):
         text = term.render_text(tui.render(tui.State()))
         for word in ("Download", "Preview", "Library", "Doctor"):
@@ -328,7 +336,7 @@ class TestShortCommands(unittest.TestCase):
         py = (pathlib.Path(__file__).parent.parent / "pyproject.toml").read_text()
         for name in ("tune", "tg", "tuneget"):
             self.assertIn('%s = "tuneget.cli:main"' % name, py)
-        self.assertIn('version = "1.6.2"', py)
+        self.assertIn('version = "1.7.0"', py)
 
 
 class TestSmartPicker(unittest.TestCase):
@@ -395,6 +403,8 @@ class TestSmartPicker(unittest.TestCase):
                          ("audio", "m4a", "256"))
         self.assertGreater(st.est_audio_bytes(), 0)
 
+    @unittest.skipUnless(term.HAVE_RICH,
+                         "rich is external; not installed here")
     def test_picker_panel_shows_everything(self):
         text = term.render_text(tui.picker_panel(self._st()), width=110)
         for word in ("Demo Playlist", "20 items", "Video", "Audio",
@@ -403,6 +413,8 @@ class TestSmartPicker(unittest.TestCase):
                      "R range"):
             self.assertIn(word, text)
 
+    @unittest.skipUnless(term.HAVE_RICH,
+                         "rich is external; not installed here")
     def test_picker_is_default_on_tty_and_yes_skips(self):
         import types as _t
         from unittest import mock

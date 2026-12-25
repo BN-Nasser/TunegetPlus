@@ -168,10 +168,13 @@ def build_parser():
     for name in ("health", "doctor"):
         hd = sub.add_parser(name, help="check ffmpeg, yt-dlp, node, spotdl, GPU encoders")
         hd.add_argument("--json", action="store_true", help="raw JSON"); add_common(hd)
-    dp = sub.add_parser("deps", help="external dependencies: ffmpeg + yt-dlp "
-                        "installed for your user, kept up to date")
+    dp = sub.add_parser("deps", help="external dependencies: ffmpeg, yt-dlp, "
+                        "spotdl, rich -- installed for your user, kept up to date")
     dp.add_argument("action", nargs="?", default="status",
                     choices=["status", "install", "update", "check"])
+    dp.add_argument("target", nargs="?", default=None,
+                    choices=["ffmpeg", "yt-dlp", "spotdl", "rich", "all"],
+                    help="install/update only this dependency")
     dp.add_argument("--yes", action="store_true",
                     help="consent to the download (for scripts)")
     dp.add_argument("--ffmpeg-path", default=None, metavar="PATH",
@@ -375,7 +378,9 @@ def _deps_offer_text(st):
             "  Download: ~%d MB from %s (SHA-256 checked; ~%d MB "
             "installed)\n"
             "  Installs to: %s\n"
-            "  yt-dlp updates (~3 MB from PyPI) are kept current too.\n"
+            "  yt-dlp (~3 MB) and rich (~2 MB) from PyPI are installed "
+            "for your user too and kept current; spotdl is asked "
+            "separately on first Spotify use.\n"
             "Without ffmpeg, downloads still work with a pre-merged "
             "format / original audio." % (size, offer.get("source", ""),
                                           round((offer.get(
@@ -439,6 +444,113 @@ def ensure_ffmpeg_consent(a):
     return False
 
 
+def _consent_prompt(a, title, body, install, decline_what):
+    """Terminal first-use consent. -y/--json-events/pipes are NOT
+    consent: in those modes nothing is downloaded, ever."""
+    if getattr(a, "json_events", False) or not (
+            sys.stdin.isatty() and sys.stdout.isatty()):
+        print("Note: %s Run `tg deps install %s` to install it for "
+              "your user." % (title, decline_what))
+        return False
+    print("\n" + body)
+    try:
+        choice = input("[I]nstall now / [L]ater: ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        choice = "l"
+    if choice in ("i", "install", "y", "yes"):
+        try:
+            print("Installing…")
+            install()
+            return True
+        except Exception as e:
+            err("Install failed: %s" % e,
+                "Retry: `tg deps install %s`" % decline_what)
+            return False
+    deps.decline(decline_what)
+    print("OK -- remembered, no nagging. Install any time: "
+          "`tg deps install %s`" % decline_what)
+    return False
+
+
+def ensure_download_deps(a, urls):
+    """First-use consent for yt-dlp (YouTube) / spotdl (Spotify).
+    Existing working copies are reused silently -- no prompt, no
+    download. Returns False when a needed dep is missing/refused."""
+    from . import spotify
+    st = deps.status()
+    ok = True
+    if any(spotify.is_spotify(u) for u in urls) and \
+            not st["spotdl"]["found"]:
+        if st["spotdl"]["declined"]:
+            err("Spotify needs spotdl (not installed).",
+                "Install it for your user: `tg deps install spotdl`")
+            return False
+        offer = st["spotdl"]["install_offer"] or {}
+        py_note = ("\n  Python %s will also be downloaded from "
+                   "python.org (no Python found on this computer)."
+                   % round((offer.get("python_offer") or {}).get(
+                       "size", 0) / 1e6)
+                   if offer.get("python_offer") else "")
+        ok = _consent_prompt(
+            a, "spotdl is not installed.",
+            "Spotify needs spotdl. Tuneget does not bundle it (to stay "
+            "small); it can install a verified copy for your user "
+            "only -- no admin/sudo.\n"
+            "  Download: ~%d MB from PyPI (every wheel SHA-256 "
+            "checked; ~%d MB installed)\n  Installs to: %s%s\n"
+            "YouTube/local features keep working without it."
+            % (round((offer.get("size") or 0) / 1e6),
+               round((offer.get("installed_size") or 0) / 1e6),
+               offer.get("dest"), py_note),
+            lambda: deps.install_spotdl(), "spotdl") and ok
+    if any(not spotify.is_spotify(u) for u in urls) and \
+            not st["yt_dlp"]["found"]:
+        if st["declined"]:
+            err("YouTube needs yt-dlp (not installed).",
+                "Install it for your user: `tg deps install`")
+            return False
+        ok = _consent_prompt(
+            a, "yt-dlp is not installed.",
+            "YouTube needs yt-dlp. Tuneget does not bundle it (to stay "
+            "small); it can install a verified copy for your user "
+            "only -- no admin/sudo.\n"
+            "  Download: ~3 MB from PyPI (SHA-256 checked)\n"
+            "  Installs to: %s" % st["root"],
+            lambda: deps.install_yt_dlp(), "ffmpeg") and ok
+    return ok
+
+
+def ensure_rich(a=None):
+    """Terminal dashboard needs rich (external). Offer once, else plain."""
+    if term.HAVE_RICH:
+        return True
+    if deps.activate_rich():
+        return True
+    st = deps.load_state()
+    if st.get("rich_declined_at"):
+        return False
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return False
+    print("\nThe premium terminal dashboard needs rich. Tuneget does "
+          "not bundle it (to stay small); install a verified copy for "
+          "your user (~2 MB from PyPI, no admin)?")
+    try:
+        choice = input("[I]nstall now / [L]ater (plain text): ") \
+            .strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        choice = "l"
+    if choice not in ("i", "install", "y", "yes"):
+        deps.decline("rich")
+        return False
+    try:
+        deps.install_rich()
+    except Exception as e:
+        err("rich install failed: %s" % e, "Plain text mode stays on.")
+        return False
+    print("✓ rich installed -- restart `tg` for the dashboard.")
+    return False  # term already imported without rich this process
+
+
 def cmd_deps(a, lang="en"):
     if getattr(a, "ffmpeg_path", None):
         r = deps.set_custom_ffmpeg(a.ffmpeg_path)
@@ -454,7 +566,7 @@ def cmd_deps(a, lang="en"):
         st = deps.status()
         if getattr(a, "json", False):
             print(json.dumps(st, ensure_ascii=False, indent=1))
-            return 0 if st["ffmpeg"]["found"] else 1
+            return 0 if st["ffmpeg"]["found"] and st["yt_dlp"]["found"] else 1
         ff, yd = st["ffmpeg"], st["yt_dlp"]
         print("Dependencies (installed for your user, not in the package)")
         print("  folder: %s" % st["root"])
@@ -465,13 +577,17 @@ def cmd_deps(a, lang="en"):
             print("  ✗ ffmpeg missing")
             print("    " + _deps_offer_text(st).replace("\n", "\n    "))
             print("    or system package: %s" % ff["system_hint"])
-        print("  ✓ yt-dlp %s (%s)"
-              % (yd.get("effective_version") or "bundled baseline",
-                 {"managed": "user-managed, auto-updated",
-                  "system": "your existing system copy — reused, "
-                            "never re-downloaded",
-                  "bundled": "bundled baseline"}.get(
-                      yd.get("effective_source"), "bundled baseline")))
+        if yd.get("found"):
+            print("  ✓ yt-dlp %s (%s)"
+                  % (yd.get("effective_version"),
+                     {"managed": "user-managed, auto-updated",
+                      "system": "your existing system copy — reused, "
+                                "never re-downloaded"}.get(
+                          yd.get("effective_source"), yd.get(
+                              "effective_source"))))
+        else:
+            print("  ✗ yt-dlp missing (not bundled) — "
+                  "`tg deps install` adds it (~3 MB from PyPI)")
         if ff.get("ffprobe_missing"):
             print("  ! ffprobe missing — `tg deps install` adds the "
                   "managed pair; your ffmpeg stays in use")
@@ -487,20 +603,45 @@ def cmd_deps(a, lang="en"):
         elif ist.get("state") == "error":
             print("  ! last background update failed: %s "
                   "(current copies still work)" % ist.get("error"))
-        print("  ✓ spotdl %s (bundled library)"
-              % (st["spotdl"]["version"] or "missing"))
+        sp, rc = st["spotdl"], st["rich"]
+        if sp["found"]:
+            print("  ✓ spotdl %s (%s) %s"
+                  % (sp["version"],
+                     {"managed": "user-managed, auto-updated",
+                      "system": "your existing copy — reused, never "
+                                "re-downloaded",
+                      "custom": "your chosen path",
+                      "env": "TUNEGET_SPOTDL"}.get(sp["source"],
+                                                   sp["source"]),
+                     sp["path"] or ""))
+        else:
+            print("  ✗ spotdl missing (not bundled; Spotify only) — "
+                  "`tg deps install spotdl` (~42 MB from PyPI)")
+        if rc["found"]:
+            print("  ✓ rich %s (%s)"
+                  % (rc["version"],
+                     "user-managed, auto-updated"
+                     if rc["source"] == "managed"
+                     else "your existing copy — reused"))
+        else:
+            print("  ○ rich missing (not bundled; terminal dashboard "
+                  "only, CLI stays plain) — `tg deps install rich`")
+        if st.get("python"):
+            print("  ✓ python %s (%s) %s"
+                  % (st["python"]["version"], st["python"]["source"],
+                     st["python"]["path"]))
         print("  auto-update: %s · last check: %s"
               % ("on" if st["auto_update"] else "off",
                  time.strftime("%Y-%m-%d %H:%M",
                                time.localtime(st["last_check"]))
                  if st["last_check"] else "never"))
-        return 0 if ff["found"] else 1
+        return 0 if ff["found"] and yd.get("found") else 1
     if action == "check":
         r = deps.check_updates()
         if getattr(a, "json", False):
             print(json.dumps(r, ensure_ascii=False, indent=1, default=str))
         else:
-            for name in ("ffmpeg", "yt_dlp"):
+            for name in ("ffmpeg", "yt_dlp", "spotdl", "rich"):
                 x = r.get(name) or {}
                 print("  %s: %s" % (name, x.get("error") or (
                     "update available (%s)" % x.get("reason", "")
@@ -509,8 +650,17 @@ def cmd_deps(a, lang="en"):
         return 0
     # install / update need explicit consent on a terminal
     st = deps.status()
-    if action == "install" and not st["ffmpeg"]["found"]:
+    if action == "install" and not st["ffmpeg"]["found"] and \
+            getattr(a, "target", None) in (None, "all", "ffmpeg"):
         print(_deps_offer_text(st))
+    if action == "install" and getattr(a, "target", None) == "spotdl" \
+            and not st["spotdl"]["found"]:
+        offer = st["spotdl"]["install_offer"] or {}
+        print("spotdl is not bundled. Verified download ~%d MB from "
+              "PyPI (~%d MB installed) into %s, for your user only."
+              % (round((offer.get("size") or 0) / 1e6),
+                 round((offer.get("installed_size") or 0) / 1e6),
+                 offer.get("dest")))
     if not getattr(a, "yes", False):
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
             err("This downloads dependencies for your user. "
@@ -523,9 +673,31 @@ def cmd_deps(a, lang="en"):
         except (EOFError, KeyboardInterrupt):
             print("\nCancelled -- nothing downloaded.")
             return 0
+    target = getattr(a, "target", None)
     try:
+        if action == "install" and target == "spotdl":
+            r = deps.install_spotdl()
+            print("✓ spotdl %s ready (%s)"
+                  % (r.get("version"),
+                     r.get("skipped") or "user-managed"))
+            return 0
+        if action == "install" and target == "rich":
+            r = deps.install_rich()
+            print("✓ rich %s ready (%s)"
+                  % (r.get("version"),
+                     r.get("skipped") or "user-managed"))
+            return 0
+        if action == "install" and target == "yt-dlp":
+            r = deps.install_yt_dlp()
+            print("✓ yt-dlp %s ready" % r.get("version"))
+            return 0
+        if action == "install" and target == "ffmpeg":
+            deps.install_ffmpeg()
+            _refresh_ffmpeg()
+            print("✓ ffmpeg ready: %s" % core.FFMPEG_PATH)
+            return 0
         if action == "install":
-            deps.install_all()
+            deps.install_all(include_spotdl=(target == "all"))
         else:
             r = deps.update_all()
             if r.get("skipped") == "already-running":
@@ -547,8 +719,11 @@ def start_download(a, urls, mode, lang, pick_default=True):
     choose video/audio, quality+size, format, folder and items, then
     Enter approves. `-y`, --json-events or a pipe skip it (scripts/Rukn)."""
     apply_settings(a)
+    if not ensure_download_deps(a, urls):
+        return 1
     opts = dl_opts_from(a)
     want_pick = (getattr(a, "pick", False) or pick_default) \
+        and term.HAVE_RICH \
         and not getattr(a, "yes", False) \
         and not getattr(a, "json_events", False)
     if want_pick and sys.stdin.isatty() and sys.stdout.isatty():
@@ -734,6 +909,9 @@ def main(argv=None):
             elif x.startswith("--lang="):
                 lang = term.lang_of(x.split("=", 1)[1])
         if sys.stdin.isatty() and sys.stdout.isatty():
+            if not ensure_rich():
+                print_menu(lang)
+                return 0
             from . import tui
             return tui.run_tui(tui_engine(lang), lang)
         print_menu(lang)
@@ -778,6 +956,9 @@ def dispatch(a, lang="en"):
     if a.cmd == "tui":
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
             print_menu(lang)          # never hang a pipe waiting for keys
+            return 0
+        if not ensure_rich(a):
+            print_menu(lang)
             return 0
         from . import tui
         apply_settings(a)
@@ -828,7 +1009,7 @@ def dispatch(a, lang="en"):
               ", " + term.fmt_t(r["duration"]) if r.get("duration") else ""))
         if r.get("uploader"):
             print(" by " + r["uploader"])
-        if r["formats"]:
+        if r["formats"] and term.HAVE_RICH:
             from rich.table import Table
             tb = Table(title="Formats — use: tuneget get URL --format-id ID",
                        border_style=term.MUTED, header_style="bold " + term.ACCENT2)
@@ -837,6 +1018,9 @@ def dispatch(a, lang="en"):
             for f in r["formats"]:
                 tb.add_row(str(f["id"]), str(f["label"]))
             term.print_renderable(tb)
+        if r["formats"] and not term.HAVE_RICH:
+            for f in r["formats"]:
+                print("   %s  %s" % (f["id"], f["label"]))
         for ch in r["chapters"]:
             print("   %s  %s" % (term.fmt_t(ch["start"]), ch["title"]))
         if r["subtitles"]:

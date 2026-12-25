@@ -71,7 +71,7 @@ class TestDesktopWindow(unittest.TestCase):
 
 
 class TestSnapPortalFix(unittest.TestCase):
-    """1.6.2: blank Snap window (portal NotAllowed) must not recur."""
+    """1.7.0: blank Snap window (portal NotAllowed) must not recur."""
 
     def test_harden_only_inside_snap(self):
         env = {"SNAP": "/snap/tuneget/current"}
@@ -96,7 +96,7 @@ class TestSnapPortalFix(unittest.TestCase):
              / "snap" / "snapcraft.yaml").read_text()
         self.assertIn("- network-status", y)
         self.assertIn("GIO_USE_PROXY_RESOLVER: dummy", y)
-        self.assertIn('version: "1.6.2"', y)
+        self.assertIn('version: "1.7.0"', y)
 
     def test_loading_and_error_pages_are_never_blank(self):
         for html in (desktop.loading_html("http://127.0.0.1:8765"),

@@ -1,3 +1,14 @@
+tunegetplus (1.7.0) noble; urgency=medium
+
+  * Nothing heavy bundled: spotdl, yt-dlp and rich join ffmpeg as
+    external, user-installed dependencies (existing copies reused,
+    consent on first use -- spotdl on first Spotify use -- SHA-256
+    verified wheels, atomic swap + rollback, background auto-update).
+    Only pywebview remains bundled (it is the desktop window itself).
+    Vendor tree drops from ~71 MB to ~2 MB.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Fri, 25 Dec 2026 06:00:00 +0200
+
 tunegetplus (1.6.2) noble; urgency=medium
 
   * Fix blank desktop window in the Snap: plug network-status so

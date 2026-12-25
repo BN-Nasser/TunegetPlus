@@ -122,7 +122,17 @@ class H(BaseHTTPRequestHandler):
             def work():
                 try:
                     if p == "/api/deps/install":
-                        deps.install_all(busy=busy, background=True)
+                        what = d.get("what") or []
+                        if what == ["spotdl"]:
+                            deps.install_spotdl(background=True)
+                        elif what == ["rich"]:
+                            deps.install_rich(background=True)
+                        elif what == ["yt-dlp"]:
+                            deps.install_yt_dlp(background=True)
+                        else:
+                            deps.install_all(
+                                busy=busy, background=True,
+                                include_spotdl="spotdl" in what)
                     elif p == "/api/deps/update":
                         deps.update_all(busy=busy, background=True)
                     else:
@@ -135,12 +145,16 @@ class H(BaseHTTPRequestHandler):
                              name="deps-background").start()
             return S(200, deps.status())
         if p == "/api/deps/decline":
-            deps.decline(); return S(200, deps.status())
+            deps.decline(d.get("what") or "ffmpeg")
+            return S(200, deps.status())
         if p == "/api/deps/settings":
             if "auto_update" in d:
                 deps.set_auto_update(bool(d["auto_update"]))
             return S(200, deps.status())
         if p == "/api/deps/custom":
+            if d.get("kind") == "spotdl":
+                r = deps.set_custom_spotdl(d.get("path") or "")
+                return S(200, {"ok": True, **r, "deps": deps.status()})
             r = deps.set_custom_ffmpeg(d.get("path") or "")
             core.refresh_ffmpeg(force=True)
             return S(200, {"ok": True, **r, "deps": deps.status()})

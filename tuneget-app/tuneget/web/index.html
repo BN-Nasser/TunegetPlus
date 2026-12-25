@@ -303,7 +303,53 @@ function baseOpts(urls,extra){
   sponsorblock:$('sb').value||0,filename_template:$('tmpl').value||0,trim:$('trim').value||0,
   proxy:$('proxy').value||0,concurrent_fragments:+($('frag').value||0)},extra||{});
 }
+async function spotdlConsent(urls){
+ /* First Spotify use: ask before downloading spotdl. Later = remembered. */
+ if(!urls.some(u=>/open\.spotify\.com/.test(u)))return true;
+ let d=DEPS||await get('/api/deps').catch(()=>null);
+ if(!d||d.spotdl.found||d.spotdl.declined)return true;
+ const offer=d.spotdl.install_offer||{};
+ const m=$('modal');
+ return new Promise(resolve=>{
+  m.innerHTML=`<div class="box"><div class="row" style="margin:0"><b style="font-size:16px">Spotify needs spotdl</b><span class="sp"></span>
+   <button class="iconbtn" onclick="spotdlLater()">${ic('x')}</button></div>
+   <p style="color:var(--mut)">Tuneget stays small by <b>not bundling spotdl</b>. Install a verified copy for your user only — no admin password:<br>
+   <b>~${Math.round((offer.size||42000000)/1e6)} MB download</b> (~${Math.round((offer.installed_size||86000000)/1e6)} MB installed) from PyPI (every wheel SHA-256 checked)<br>
+   into <span class="mono">${esc(offer.dest||d.root)}</span>, kept up to date automatically in the background.</p>
+   <p style="color:var(--mut)">Choose Later and Spotify downloads stay off (preview still works); YouTube and local features are unaffected. Install any time in Settings &gt; Dependencies.</p>
+   <div id="spotdlmsg"></div>
+   <div class="row mt"><button class="btn" onclick="spotdlLater()">Later</button><span class="sp"></span>
+   <button class="btn primary" id="spotdlbtn" onclick="spotdlInstall()">Install now</button></div></div>`;
+  m.classList.add('on');
+  window._spotdlResolve=resolve;
+ });
+}
+async function spotdlInstall(){
+ const b=$('spotdlbtn');b.disabled=true;b.textContent='Installing…';
+ await post('/api/deps/install',{what:['spotdl']});
+ const poll=async()=>{
+  const d=await get('/api/deps');DEPS=d;const st=d.install_state||{};
+  const box=$('spotdlmsg');
+  if(['checking','downloading','installing'].includes(st.state)){
+   if(box)box.innerHTML=`<div class="bar"><i style="width:${st.pct||0}%"></i></div><p class="hint">${esc(st.message||'')} ${st.pct||0}% — you can keep using Tuneget.</p>`;
+   setTimeout(poll,900);return}
+  if(st.state=='error'||!d.spotdl.found){
+   if(box)box.innerHTML=`<div class="msg">${esc(st.error||'Install failed')} — Spotify stays off; retry in Settings.</div>`;
+   b.disabled=false;b.textContent='Try again';return}
+  closeModal();toast('spotdl installed — Spotify ready');
+  if(window._spotdlResolve)window._spotdlResolve(true);
+ };
+ poll();
+}
+async function spotdlLater(){
+ await post('/api/deps/decline',{what:'spotdl'});closeModal();
+ if(window._spotdlResolve)window._spotdlResolve(false);
+}
 async function addUrls(urls,extra){
+ if(!(await spotdlConsent(urls))){
+  const m=$('msg');if(m){m.className='msg';m.textContent='Spotify needs spotdl — install it in Settings > Dependencies when you are ready.'}
+  return {added:[],errors:[]};
+ }
  const m=$('msg');if(m){m.className='msg';m.textContent='Reading links…'}
  const r=await post('/api/add',baseOpts(urls,extra));
  if(r.error){if(m)m.textContent=r.error;return r}
@@ -556,7 +602,7 @@ async function subCheck(id){const r=await post('/api/subs/check',{id});toast((r.
 async function health(){
  const d=await get('/api/diagnostics');
  const p=(l,v)=>`<span class="pill ${v?'y':''}"><span class="dot"></span>${esc(l)}</span>`;
- $('hp').innerHTML=p('ffmpeg',d.ffmpeg)+p('yt-dlp '+d.yt_dlp,d.yt_dlp)+p('Node runtime',d.node)
+ $('hp').innerHTML=p('ffmpeg',d.ffmpeg)+p('yt-dlp '+(d.yt_dlp||'missing'),d.yt_dlp)+p('Node runtime',d.node)
    +p('spotdl '+(d.spotdl||'missing'),d.spotdl)+p('NVENC',d.nvenc)+p('VAAPI',d.vaapi);
 }
 async function mr(k){const r=await post('/api/media-refresh',{kind:k});$('msg').className='msg '+(r.error?'':'ok');$('msg').textContent=r.error||r.status}
@@ -678,13 +724,19 @@ function depsHTML(d){
    ff.found?(`${ff.source} · ${ff.path}`)
      :(offer?`Not installed. Verified download ~${Math.round(offer.size/1e6)} MB from ${offer.source} (~${Math.round((offer.installed_size||0)/1e6)} MB installed), for your user in ${offer.dest} (no admin). Until then: pre-merged / original-audio fallback.`
             :`Not installed. Install it with: ${ff.system_hint} — Tuneget will find it automatically.`));
- const ydSrc={'managed':`User-managed copy in ${yd.effective_path}, kept up to date from PyPI in the background.`,
-   'system':'Your existing system copy — reused as-is, never downloaded again.',
-   'bundled':'Bundled baseline so first run works; a newer copy is fetched in the background only when one exists.'}[yd.effective_source]||'';
- h+=depRow(true,'yt-dlp '+(yd.effective_version||yd.bundled_version||''),ydSrc);
+ const ydSrc={'managed':`Not bundled. User-managed copy in ${yd.effective_path}, kept up to date from PyPI in the background.`,
+   'system':'Not bundled. Your existing system copy — reused as-is, never downloaded again.'}[yd.effective_source]||'';
+ h+=depRow(!!yd.found,'yt-dlp '+(yd.effective_version||'missing'),
+   yd.found?ydSrc:'Not bundled and not installed yet — “Install / update dependencies” adds it for your user (~3 MB from PyPI, SHA-256 checked). YouTube needs it.');
  if(ff.ffprobe_missing)h+=`<p class="hint">ffprobe is missing — “Install / update” adds the verified managed pair in the background; your existing ffmpeg stays in use.</p>`;
  if(ff.pending_version)h+=`<p class="hint">ffmpeg ${esc(ff.pending_version)} is downloaded and ready — it activates when the current download finishes.</p>`;
- h+=depRow(!!sp.version,'spotdl '+(sp.version||'missing'),sp.note);
+ h+=depRow(!!sp.found,'spotdl '+(sp.version||'missing'),
+   sp.found?`${sp.note} ${sp.path||''}`
+     :`Not bundled (Spotify only). Install it for your user (~42 MB from PyPI, every wheel SHA-256 checked, no admin) into ${sp.install_offer?sp.install_offer.dest:d.root}. YouTube/local features work without it.`);
+ if(!sp.found)h+=`<div class="row"><button class="btn" onclick="depsInstallWhat('spotdl')">Install spotdl</button></div>`;
+ const rc=d.rich||{};
+ h+=depRow(!!rc.found,'rich '+(rc.version||'missing'),rc.note||'');
+ if(!rc.found)h+=`<div class="row"><button class="btn" onclick="depsInstallWhat('rich')">Install rich (terminal dashboard)</button></div>`;
  h+=`<p class="hint">Folder: <span class="mono">${esc(d.root)}</span> · Auto-update ${d.auto_update?'on':'off'} · Last check: ${d.last_check?new Date(d.last_check*1000).toLocaleString():'never'}${d.ffmpeg.snap_note?' · Snap note: strict confinement cannot reliably use the host ffmpeg, so the managed copy lives in the Snap user data folder — still outside the snap package.':''}</p>`;
  const st=d.install_state||{};
  if(st.state=='checking')
@@ -714,6 +766,9 @@ async function depsInstall(){
  await post('/api/deps/install',{});await depsLoad();
  if(b)b.disabled=false;health();
 }
+async function depsInstallWhat(what){
+ await post('/api/deps/install',{what:[what]});await depsLoad();
+}
 async function depsCheck(){
  const m=$('depsmsg');if(m){m.className='msg';m.textContent='Checking in the background…'}
  try{await post('/api/deps/check',{});
@@ -721,8 +776,8 @@ async function depsCheck(){
    if(!d||(d.install_state||{}).state!='checking')break;
    await new Promise(r=>setTimeout(r,1000));}
   const r=(DEPS&&DEPS.last_check_result)||{};
-  const up=['ffmpeg','yt_dlp'].filter(k=>r[k]&&r[k].update_available);
-  const err=['ffmpeg','yt_dlp'].map(k=>r[k]&&r[k].error).filter(Boolean)[0];
+  const up=['ffmpeg','yt_dlp','spotdl','rich'].filter(k=>r[k]&&r[k].update_available);
+  const err=['ffmpeg','yt_dlp','spotdl','rich'].map(k=>r[k]&&r[k].error).filter(Boolean)[0];
   if(m){m.className='msg '+(up.length||err?'':'ok');
    m.textContent=err?('Check failed: '+err)
      :up.length?('Update available: '+up.join(', ')+' — press Install / update (runs in the background).')
@@ -747,11 +802,10 @@ async function depsFirstRun(){
  const m=$('modal');
  m.innerHTML=`<div class="box"><div class="row" style="margin:0"><b style="font-size:16px">One small setup step</b><span class="sp"></span>
   <button class="iconbtn" onclick="depsLater()">${ic('x')}</button></div>
-  <p style="color:var(--mut)">Tuneget stays small by <b>not bundling ffmpeg</b>. Best quality (merging video+audio) and mp3 conversion need it.${d.ffmpeg.ffprobe_missing?' Your ffmpeg was found, but <b>ffprobe is missing</b> — the verified pair below fixes that; your ffmpeg stays in use.':''}</p>
-  <p style="color:var(--mut)">Install a verified copy for your user only — no admin password:<br>
-  <b>~${Math.round(offer.size/1e6)} MB download</b> (~${Math.round((offer.installed_size||0)/1e6)} MB installed) from ${esc(offer.source)} (SHA-256 checked)<br>
-  into <span class="mono">${esc(offer.dest)}</span>.<br>
-  yt-dlp updates (~3 MB from PyPI) are kept current automatically after this. You can turn auto-update off in Settings.</p>
+  <p style="color:var(--mut)">Tuneget stays small by <b>not bundling ffmpeg, yt-dlp or any library</b>. Best quality (merging video+audio) and mp3 conversion need ffmpeg; YouTube needs yt-dlp.${d.ffmpeg.ffprobe_missing?' Your ffmpeg was found, but <b>ffprobe is missing</b> — the verified pair below fixes that; your ffmpeg stays in use.':''}</p>
+  <p style="color:var(--mut)">Install verified copies for your user only — no admin password:<br>
+  ${offer?`<b>ffmpeg ~${Math.round(offer.size/1e6)} MB download</b> (~${Math.round((offer.installed_size||0)/1e6)} MB installed) from ${esc(offer.source)} (SHA-256 checked) into <span class="mono">${esc(offer.dest)}</span>.<br>`:''}
+  <b>yt-dlp ~3 MB</b> and <b>rich ~2 MB</b> from PyPI (SHA-256 checked), kept current automatically after this — turn auto-update off any time in Settings. Existing copies on your computer are reused, never downloaded again. spotdl (Spotify) is asked separately, only if you use Spotify.</p>
   <p style="color:var(--mut)">Prefer your own ffmpeg? Paste its path, or choose Later — downloads still work with a pre-merged format / original audio.</p>
   <div class="row"><input id="firstrunpath" style="flex:1;min-width:0" placeholder="Path to existing ffmpeg (optional)">
   <button class="btn" onclick="depsUseExisting()">Use existing</button></div>

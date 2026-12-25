@@ -3,18 +3,39 @@ import json, datetime
 from . import deps, spotify
 from .store import Store, data_dir
 
-# The newest existing yt-dlp (user-managed or the user's own system
-# package) wins over the bundled baseline; a broken external copy
-# falls back to the baseline. A current existing copy is never
-# downloaded again.
-_EXTERNAL_YT_DLP = deps.activate_external_yt_dlp()
-try:
-    import yt_dlp
-except Exception:
-    if _EXTERNAL_YT_DLP and _EXTERNAL_YT_DLP in __import__("sys").path:
-        __import__("sys").path.remove(_EXTERNAL_YT_DLP)
-        _EXTERNAL_YT_DLP = None
-    import yt_dlp
+# yt-dlp is NOT bundled (1.7.0). It is loaded lazily from the newest
+# existing copy -- user-managed or the user's own system package -- so
+# Tuneget starts, and Spotify/local features work, even before yt-dlp
+# is installed. A current existing copy is never downloaded again.
+class _LazyYtDlp:
+    _mod = None
+
+    def _load(self):
+        if self._mod is None:
+            deps.activate_external_yt_dlp()
+            try:
+                import yt_dlp
+            except Exception:
+                raise deps.MissingDep(
+                    "yt-dlp",
+                    "YouTube needs yt-dlp, which Tuneget does not "
+                    "bundle (to stay small) and which is not installed "
+                    "yet. Install it for your user (~3 MB from PyPI, "
+                    "no admin) from Settings > Dependencies or "
+                    "`tg deps install`.")
+            self._mod = yt_dlp
+        return self._mod
+
+    def __getattr__(self, name):
+        return getattr(self._load(), name)
+
+
+yt_dlp = _LazyYtDlp()
+
+
+def yt_dlp_version():
+    eff = deps.effective_yt_dlp()
+    return eff["version"]
 
 VIDEO_QUALITIES = ["best", "2160", "1440", "1080", "720", "480", "360", "240"]
 AUDIO_FORMATS = ["mp3", "m4a", "opus", "best"]
@@ -245,14 +266,10 @@ def parse_import_list(text):
 
 def diagnostics():
     refresh_ffmpeg(force=True)
-    spotdl_v = None
-    try:
-        import importlib.metadata as md
-        spotdl_v = md.version("spotdl")
-    except Exception:
-        pass
-    d = {"yt_dlp": yt_dlp.version.__version__,
-         "yt_dlp_source": deps.ACTIVE_YT_DLP_SOURCE,
+    sp = deps.resolve_spotdl()
+    spotdl_v = sp["version"] if sp and sp.get("working") else None
+    d = {"yt_dlp": yt_dlp_version(),
+         "yt_dlp_source": deps.effective_yt_dlp()["source"],
          "ffmpeg": HAS_FFMPEG, "ffmpeg_path": FFMPEG_PATH,
          "ffmpeg_version": FFMPEG_VERSION, "ffmpeg_source": FFMPEG_SOURCE,
          "ffprobe_path": FFPROBE_PATH,
@@ -265,8 +282,7 @@ def diagnostics():
             d["vaapi"] = "vaapi" in t and os.path.exists("/dev/dri")
         except Exception:
             pass
-    d["deps"] = deps.status(bundled_yt_dlp=yt_dlp.version.__version__,
-                            spotdl_version=spotdl_v)
+    d["deps"] = deps.status()
     return d
 
 

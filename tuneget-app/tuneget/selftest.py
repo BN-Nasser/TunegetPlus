@@ -1,7 +1,7 @@
 """tuneget selftest: real checks on this computer, each with PASS / FAIL / SKIP and the reason."""
 import glob, os, shutil, subprocess, tempfile, time
-import yt_dlp
 from . import core, spotify
+from .core import yt_dlp  # lazy external yt-dlp
 
 VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"          # "Me at the zoo", 19 seconds
 PLAYLIST = "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf"  # 2 items

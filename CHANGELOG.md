@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.7.0 — 2026-12-25 (nothing bundled: spotdl, yt-dlp and rich external too)
+- The package is now truly small: ffmpeg, yt-dlp, spotdl and rich are
+  ALL external. The bundled vendor tree drops from ~71 MB to ~2 MB
+  (only pywebview + bottle/proxy_tools remain, because pywebview is
+  the desktop window that shows the consent dialog itself).
+- spotdl: consent on first Spotify use (Install now / Later, Later
+  remembered, `-y`/`--json-events`/pipes are not consent). An existing
+  working spotdl (pip/pipx/system, probed by really importing it) is
+  reused — newest wins, ties prefer yours, `TUNEGET_SPOTDL` wins
+  outright. Otherwise pinned spotdl is installed for the user from
+  PyPI: every wheel SHA-256-verified against PyPI, installed offline
+  from the verified wheels, pruned, import-tested, atomically swapped
+  with rollback, auto-updated in the background. It runs in its own
+  subprocess under a real Python 3.11+ (Windows .exe without Python:
+  the official python.org embeddable runtime, pinned + hashed, is
+  offered in the same consent). Without spotdl, Spotify preview still
+  works and downloads show a clear install/repair state; YouTube and
+  local features keep working.
+- yt-dlp: the bundled baseline is gone; existing copies are reused,
+  otherwise it is installed for the user after the first consent.
+- rich: external too; without it the CLI is plain text, the dashboard
+  offers to install it.
+- `tg deps status|install|update|check` and Settings > Dependencies
+  now cover spotdl and rich (version/source/path/last check/auto-update);
+  `tg deps install spotdl|rich|yt-dlp|ffmpeg|all` installs one piece.
+- Packaging guard: the build fails if spotdl/yt-dlp/rich ever sneaks
+  back into the vendor tree; the snap primes them out as a second guard.
+
 ## 1.6.2 — 2026-12-25 (fix: blank desktop window in the Snap)
 - The Snap window no longer opens blank/black with a tiny
   `GDBus.Error:org.freedesktop.portal.Error.NotAllowed` line. Root

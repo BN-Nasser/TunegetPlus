@@ -1,4 +1,5 @@
-yt-dlp==2026.12.12
-spotdl==4.6.0
-rich==13.9.4
+# Bundled libraries only (1.7.0: ffmpeg, yt-dlp, spotdl and rich are
+# NOT bundled -- installed for the user on first use, existing copies
+# reused; see tuneget/deps.py). pywebview is the desktop window itself
+# and its GTK/WebKit backend must match the system.
 pywebview>=5.1,<7

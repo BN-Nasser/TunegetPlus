@@ -30,18 +30,26 @@ What is managed here
   ffmpeg, so under Snap the managed copy lives in the Snap user data folder
   (``$SNAP_USER_DATA/deps``) -- installed after the user's consent, still
   not part of the snap package itself.
-* yt-dlp -- a small pure-Python baseline ships with Tuneget so the very
-  first run works offline/before consent. An existing system yt-dlp
-  (pip/pipx/apt/Homebrew package, or the ``yt-dlp`` command) that is
-  current is reused and never downloaded again; only when every existing
-  copy is older than the newest PyPI wheel does the manager install that
-  wheel into the user folder (after consent / auto-update), effective on
-  the next start. A broken external copy falls back to the baseline.
-* spotdl -- deliberately NOT externalised in this round: it is a library
-  API (not an executable) with a large native dependency tree (curl_cffi,
-  rapidfuzz, pydantic-core, ...). Moving it to a user-managed venv would
-  risk breaking Spotify for a saving the pruned package already mostly
-  achieves. It stays bundled; see docs/DEPENDENCIES.md.
+* yt-dlp -- NOT bundled since 1.7.0 (the old ~10 MB baseline is gone;
+  Mohamed: nothing bundled, keep the program small). An existing system
+  yt-dlp (pip/pipx/apt/Homebrew package, or the ``yt-dlp`` command) that
+  is current is reused and never downloaded again; otherwise, after the
+  first consent, the newest PyPI wheel is installed into the user folder
+  and kept current. Without yt-dlp, YouTube features show a clear
+  install/repair state instead of crashing.
+* spotdl -- NOT bundled since 1.7.0. It is a library API with a large
+  native tree (curl_cffi, rapidfuzz, pydantic-core, ...), so it lives in
+  a user-managed folder (<deps>/spotdl/current/site-packages) and runs
+  in its own subprocess under a real Python interpreter -- isolated from
+  Tuneget, atomically swappable, rolled back if an update breaks it.
+  Consent is asked on first Spotify use; an existing working spotdl
+  (pip/pipx/system) is reused, newest wins. Without it, Spotify shows
+  an install/repair state and everything else keeps working.
+* rich -- NOT bundled since 1.7.0; same user-managed install, used by
+  the terminal dashboard. Without it the CLI is plain text.
+The only bundled library left is pywebview (+ bottle/proxy_tools,
+~1.8 MB): it is the desktop window that shows the consent dialog
+itself, and its GTK/WebKit backend must match the system.
 
 Background updates never block the app: checking, downloading and
 staging run in a background thread while the UI and downloads keep
@@ -731,11 +739,9 @@ def external_yt_dlp():
 
 
 def _bundled_yt_dlp_version():
-    try:
-        import importlib.metadata as md
-        return md.version("yt-dlp")
-    except Exception:
-        return None
+    # 1.7.0: no bundled yt-dlp baseline any more. Kept as a seam so
+    # status/tests can still ask; the answer is always None.
+    return None
 
 
 def _system_yt_dlp_package_dirs():
@@ -837,13 +843,27 @@ def effective_yt_dlp(bundled_version=None):
     if bundled_version:
         cands.append({"version": bundled_version, "source": "bundled",
                       "path": None, "importable": True})
+    # A yt-dlp installed into this very interpreter (pip --user next to
+    # a pip-installed Tuneget) is an existing system copy too.
+    try:
+        import importlib.metadata as md
+        import importlib.util as iu
+        spec = iu.find_spec("yt_dlp")
+        if spec and spec.origin:
+            site = os.path.dirname(os.path.dirname(spec.origin))
+            if not site.startswith(os.path.abspath(deps_root())):
+                cands.append({"version": md.version("yt-dlp"),
+                              "source": "system", "path": site,
+                              "importable": True})
+    except Exception:
+        pass
     if not cands:
         return {"version": None, "source": None, "path": None,
                 "importable": False}
     return max(cands, key=lambda c: _version_tuple(c["version"]))
 
 
-ACTIVE_YT_DLP_SOURCE = "bundled"
+ACTIVE_YT_DLP_SOURCE = None
 
 
 def activate_external_yt_dlp():
@@ -853,17 +873,23 @@ def activate_external_yt_dlp():
     baseline; an equal/older copy is left alone. Returns its folder
     or None."""
     global ACTIVE_YT_DLP_SOURCE
-    bundled = _bundled_yt_dlp_version()
-    eff = effective_yt_dlp(bundled)
-    if (eff["importable"] and eff["path"]
-            and eff["source"] in ("managed", "system")
-            and _version_tuple(eff["version"])
-            > _version_tuple(bundled)):
+    eff = effective_yt_dlp()
+    if eff["importable"] and eff["path"] and \
+            eff["source"] in ("managed", "system"):
         if eff["path"] not in sys.path:
             sys.path.insert(0, eff["path"])
         ACTIVE_YT_DLP_SOURCE = eff["source"]
         return eff["path"]
-    ACTIVE_YT_DLP_SOURCE = "bundled"
+    # A system yt-dlp package importable by this interpreter as-is
+    # (pip install yt-dlp next to Tuneget) also counts as existing.
+    try:
+        import importlib.util as iu
+        if iu.find_spec("yt_dlp") is not None:
+            ACTIVE_YT_DLP_SOURCE = "system"
+            return None
+    except Exception:
+        pass
+    ACTIVE_YT_DLP_SOURCE = None
     return None
 
 
@@ -924,7 +950,8 @@ def install_yt_dlp(info=None, opener=None, background=False):
     return record
 
 
-def install_all(opener=None, busy=None, background=False):
+def install_all(opener=None, busy=None, background=False,
+                include_spotdl=False):
     """Consent action. Downloads ONLY what is missing or genuinely old:
     an existing current ffmpeg / yt-dlp is reused as-is (zero download),
     a missing ffprobe or a pre-6.0 / stale-autobuild ffmpeg gets the
@@ -966,9 +993,21 @@ def install_all(opener=None, busy=None, background=False):
             result["yt_dlp"] = install_yt_dlp(opener=opener,
                                               background=background)
         except Exception:
-            if not resolved:
+            if not effective_yt_dlp()["version"]:
                 raise
             result["yt_dlp"] = effective_yt_dlp()  # keep working copy
+        # rich (terminal dashboard, ~2 MB) rides along with the general
+        # consent; spotdl (~42 MB) only when Spotify consent was given
+        # or it is already managed -- YouTube-only users never pay for it.
+        try:
+            result["rich"] = install_rich(opener=opener,
+                                          background=background)
+        except Exception as e:
+            result["rich"] = {"error": str(e)}  # plain CLI still works
+        if include_spotdl or load_state().get("spotdl_consent") or \
+                os.path.isdir(managed_lib_site("spotdl")):
+            result["spotdl"] = install_spotdl(opener=opener,
+                                              background=background)
         _update_state(consent=True, declined_at=None)
         if STATE["state"] not in ("ready", "error"):
             _set_state("done", "", 100,
@@ -980,10 +1019,13 @@ def install_all(opener=None, busy=None, background=False):
         _op_lock.release()
 
 
-def decline():
-    """User said 'later': remember it, never nag again; fallback stays on.
-    Installing later from Settings / `tg deps install` still works."""
-    _update_state(declined_at=time.time())
+def decline(what="ffmpeg"):
+    """User said 'later': remember it per dependency, never nag again;
+    the fallback stays on. Installing later from Settings /
+    `tg deps install` still works."""
+    key = {"ffmpeg": "declined_at", "spotdl": "spotdl_declined_at",
+           "rich": "rich_declined_at"}.get(what, "declined_at")
+    _update_state(**{key: time.time()})
 
 
 def set_auto_update(enabled):
@@ -1089,10 +1131,30 @@ def check_updates(opener=None, background=False):
             "offer": latest}
     except Exception as e:
         out["yt_dlp"] = {"error": str(e)}
+    for name, resolver in (("spotdl", resolve_spotdl),
+                           ("rich", resolve_rich)):
+        try:
+            latest = pypi_latest(name, opener=opener)
+            cur = resolver()
+            cur_v = cur["version"] if cur else None
+            out[name] = {
+                "latest": latest, "installed": cur_v,
+                "current_source": cur["source"] if cur else None,
+                "update_available": bool(
+                    cur_v and _version_tuple(latest)
+                    > _version_tuple(cur_v)),
+                "reason": ("not installed" if not cur_v else
+                           "existing copy is current — reused"
+                           if _version_tuple(cur_v)
+                           >= _version_tuple(latest)
+                           else "newer version available"),
+                "offer": {"version": latest}}
+        except Exception as e:
+            out[name] = {"error": str(e)}
     summary = {k: {"update_available": bool((out.get(k) or {}).get(
         "update_available")), "reason": (out.get(k) or {}).get("reason"),
         "error": (out.get(k) or {}).get("error")}
-        for k in ("ffmpeg", "yt_dlp")}
+        for k in ("ffmpeg", "yt_dlp", "spotdl", "rich")}
     _update_state(last_check=out["checked_at"], last_check_result=summary)
     if STATE["state"] == "checking":
         _set_state("idle", "", 0, "", background=background)
@@ -1143,6 +1205,29 @@ def update_all(opener=None, busy=None, auto=False, background=False):
                     yd["offer"], opener=opener, background=background)
             except Exception as e:
                 errors["yt_dlp"] = str(e)
+        # spotdl/rich: update a managed copy (or one the user consented
+        # to) in the background; never first-install silently, and a
+        # current system copy is reused, never duplicated. The swap is
+        # atomic and spotdl runs in a subprocess, so a running Spotify
+        # download keeps the old tree until it finishes.
+        st_now = load_state()
+        for name, installer in (("spotdl", install_spotdl),
+                                ("rich", install_rich)):
+            info = checks.get(name) or {}
+            managed = os.path.isdir(managed_lib_site(name))
+            consented = bool(st_now.get(name + "_consent")) or managed
+            if auto and not consented:
+                continue
+            if info.get("update_available") and info.get("offer"):
+                if auto and not managed and \
+                        info.get("current_source") == "system":
+                    continue  # user's own copy; leave it to them
+                try:
+                    done[name] = installer(
+                        info["offer"]["version"], opener=opener,
+                        background=background)
+                except Exception as e:
+                    errors[name] = str(e)  # previous copy keeps working
         if errors and STATE["state"] != "error":
             _set_state("error", "", 0, "",
                        "; ".join("%s: %s" % kv for kv in errors.items()),
@@ -1200,12 +1285,8 @@ def maybe_auto_update_async(busy=None):
 # Status for UI / CLI / doctor
 # --------------------------------------------------------------------------
 def status(bundled_yt_dlp=None, spotdl_version=None):
-    if spotdl_version is None:
-        try:
-            import importlib.metadata as md
-            spotdl_version = md.version("spotdl")
-        except Exception:
-            spotdl_version = None
+    # spotdl_version/bundled_yt_dlp kept for call compatibility; since
+    # 1.7.0 neither is bundled, so both resolve from the user's machine.
     if bundled_yt_dlp is None:
         bundled_yt_dlp = _bundled_yt_dlp_version()
     st = load_state()
@@ -1219,6 +1300,9 @@ def status(bundled_yt_dlp=None, spotdl_version=None):
              else None)
     ext = external_yt_dlp()
     eff = effective_yt_dlp(bundled_yt_dlp)
+    sp = resolve_spotdl()
+    rc = resolve_rich()
+    py = resolve_python()
     return {
         "root": deps_root(),
         "platform": platform_key(),
@@ -1228,10 +1312,14 @@ def status(bundled_yt_dlp=None, spotdl_version=None):
         "last_check": st.get("last_check"),
         "last_check_result": st.get("last_check_result"),
         "install_state": dict(STATE),
-        # First-run prompt only when ffmpeg/ffprobe is missing, the
-        # user has not declined, and a managed build exists. An
-        # existing working copy never prompts.
-        "needs_consent": bool(offer and not st.get("declined_at")),
+        # First-run prompt only when ffmpeg/ffprobe or yt-dlp is
+        # missing and the user has not declined. An existing working
+        # copy never prompts. spotdl has its own first-Spotify-use
+        # consent (spotdl.needs_consent) so YouTube-only users are
+        # never asked to download it.
+        "needs_consent": bool((offer or not eff["version"])
+                              and not st.get("declined_at")),
+        "python": py,
         "ffmpeg": {
             "found": bool(resolved),
             "path": resolved["path"] if resolved else None,
@@ -1249,18 +1337,797 @@ def status(bundled_yt_dlp=None, spotdl_version=None):
             "snap_note": bool(os.environ.get("SNAP_USER_DATA")),
         },
         "yt_dlp": {
-            "bundled_version": bundled_yt_dlp,
+            "bundled_version": None,
+            "bundled": False,
+            "found": bool(eff["version"]),
             "external_version": ext["version"] if ext else None,
             "external_path": ext["path"] if ext else None,
             "effective_version": eff["version"],
             "effective_source": eff["source"],
             "effective_path": eff["path"],
+            "version": eff["version"],
             "source": YT_DLP_SOURCE_NAME,
+            "note": ("Not bundled. Existing copy reused; updates from "
+                     "PyPI in the background."
+                     if eff["version"] else
+                     "Not bundled and not installed yet — install it "
+                     "for your user (~3 MB from PyPI) to use YouTube."),
         },
         "spotdl": {
-            "version": spotdl_version,
-            "bundled": True,
-            "note": "Bundled library (native dependency tree); updates "
-                    "with Tuneget releases.",
+            "version": sp["version"] if sp else None,
+            "found": bool(sp and sp.get("working")),
+            "working": bool(sp and sp.get("working")),
+            "source": sp["source"] if sp else None,
+            "path": sp["path"] if sp else None,
+            "python": sp.get("python") if sp else None,
+            "bundled": False,
+            "consent": bool(st.get("spotdl_consent")),
+            "declined": bool(st.get("spotdl_declined_at")),
+            "needs_consent": bool(
+                not (sp and sp.get("working"))
+                and not st.get("spotdl_declined_at")),
+            "install_offer": (None if sp and sp.get("working")
+                              else spotdl_install_offer()),
+            "note": ("Not bundled. " + {
+                "managed": "User-managed copy, auto-updated from PyPI.",
+                "system": "Your existing spotdl — reused, never "
+                          "downloaded again.",
+                "custom": "Your chosen spotdl path.",
+                "env": "From TUNEGET_SPOTDL.",
+            }.get(sp["source"], "") if sp and sp.get("working") else
+                "Not bundled and not installed yet — Spotify needs it; "
+                "install it for your user (~42 MB from PyPI) on first "
+                "Spotify use, or from Settings."),
+        },
+        "rich": {
+            "version": rc["version"] if rc else None,
+            "found": bool(rc),
+            "source": rc["source"] if rc else None,
+            "path": rc["path"] if rc else None,
+            "bundled": False,
+            "note": ("Not bundled. Terminal dashboard library; "
+                     + ("user-managed, auto-updated."
+                        if rc and rc["source"] == "managed" else
+                        "your existing copy — reused." if rc else
+                        "not installed — the CLI stays plain text.")),
         },
     }
+
+
+# --------------------------------------------------------------------------
+# External Python libraries: spotdl (Spotify) and rich (terminal dashboard)
+# --------------------------------------------------------------------------
+# Since 1.7.0 NOTHING heavy is bundled: no ffmpeg, no yt-dlp baseline, no
+# spotdl, no rich. The only bundled library left is pywebview (~1.8 MB with
+# bottle/proxy_tools) because it IS the desktop window that shows the
+# consent dialog itself, and its GTK/WebKit backend must match the system.
+#
+# spotdl runs in its own subprocess (tuneget/spotdl_worker.py) under a real
+# Python interpreter, importing from a user-managed folder
+# (<deps>/spotdl/current/site-packages). Isolation means: its native tree
+# (curl_cffi, rapidfuzz, pydantic-core, ...) never pollutes Tuneget's
+# imports, an update can swap atomically while Tuneget keeps running, and
+# a broken spotdl can never take YouTube/local features down with it.
+# rich is pure Python, so its managed folder is simply put on sys.path
+# when the terminal dashboard starts; without it the CLI stays plain.
+#
+# Installs use pip (the interpreter's own pip if present, otherwise a
+# pinned, SHA-256-verified pip wheel downloaded from PyPI -- that is also
+# how the Windows .exe, which has no Python of its own, bootstraps after
+# downloading the official python.org embeddable runtime, pinned + hashed).
+# Wheels are downloaded first, EVERY wheel is verified against the SHA-256
+# digest PyPI publishes for that exact file, and only then installed with
+# --no-index from the verified local wheels into staging. The staging tree
+# is pruned (spotdl's web UI / Pillow / pymongo / redis / fastapi are not
+# needed), health-tested by actually importing it in a subprocess, and
+# swapped in atomically with the previous tree kept for rollback.
+PINNED_SPOTDL = "4.6.0"
+PINNED_RICH = "13.9.4"
+SPOTDL_DOWNLOAD_SIZE = 42_000_000   # measured wheel closure, linux-x64
+SPOTDL_INSTALLED_SIZE = 86_000_000  # pruned+stripped tree, measured
+RICH_DOWNLOAD_SIZE = 1_700_000
+RICH_INSTALLED_SIZE = 6_000_000
+PYPI_API = "https://pypi.org/pypi/%s/%s/json"
+PYPI_LATEST_API = "https://pypi.org/pypi/%s/json"
+PIP_WHEEL = {
+    "version": "26.3.1", "file": "pip-26.3.1-py3-none-any.whl",
+    "size": 1951159,
+    "sha256": "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb",
+    "url": "https://files.pythonhosted.org/packages/81/58/"
+           "267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/"
+           "pip-26.3.1-py3-none-any.whl",
+}
+# Windows .exe users may have no Python at all. Only then, and only after
+# consent, Tuneget downloads the official embeddable runtime (pinned).
+PYTHON_EMBED_WIN = {
+    "version": "3.12.10", "file": "python-3.12.10-embed-amd64.zip",
+    "size": 11133606,
+    "sha256": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
+    "url": "https://www.python.org/ftp/python/3.12.10/"
+           "python-3.12.10-embed-amd64.zip",
+    "source": "python.org",
+}
+MIN_PYTHON = (3, 11)  # spotdl 4.6 requires >=3.11,<3.16
+# Wheels spotdl declares but Tuneget never uses (its web UI stack).
+# They are downloaded by pip's resolver, verified, then NOT installed.
+_DROP_WHEELS = {"pillow", "pymongo", "redis", "fastapi", "starlette",
+                "uvicorn", "datastar-py", "python-multipart", "jinja2",
+                "anyio", "h11", "opentelemetry-api", "opentelemetry-sdk",
+                "annotated-doc", "markupsafe"}
+_py_probe_cache = {}
+_lib_probe_cache = {}
+
+
+class MissingDep(DepsError):
+    """A needed external dependency is not installed (yet). The message
+    tells the user exactly how to fix it; nothing was downloaded."""
+
+    def __init__(self, what, message):
+        super().__init__(message)
+        self.what = what
+
+
+def _norm_dist(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _probe_python(path):
+    """Version tuple of a real Python interpreter, or None."""
+    if not path or not os.path.isfile(path):
+        return None
+    try:
+        st = os.stat(path)
+        key = (os.path.abspath(path), st.st_mtime, st.st_size)
+    except OSError:
+        return None
+    if key in _py_probe_cache:
+        return _py_probe_cache[key]
+    version = None
+    try:
+        r = subprocess.run(
+            [path, "-c",
+             "import sys;print('.'.join(map(str,sys.version_info[:3])))"],
+            capture_output=True, text=True, timeout=20)
+        m = re.search(r"(\d+)\.(\d+)\.(\d+)", r.stdout or "")
+        if r.returncode == 0 and m:
+            version = tuple(int(x) for x in m.groups())
+    except Exception:
+        version = None
+    _py_probe_cache[key] = version
+    return version
+
+
+def managed_python_path():
+    return os.path.join(deps_root(), "python-runtime",
+                        _exe("python"))
+
+
+def python_candidates():
+    """[(path, source)] -- env / user-picked first (they win outright)."""
+    st = load_state()
+    out = []
+    if os.environ.get("TUNEGET_PYTHON"):
+        out.append((os.environ["TUNEGET_PYTHON"], "env"))
+    if st.get("custom_python"):
+        out.append((st["custom_python"], "custom"))
+    # Our own interpreter, when it is a real Python (Snap/Debian/pip
+    # installs) -- not the frozen Windows .exe.
+    if not getattr(sys, "frozen", False) and \
+            "python" in os.path.basename(sys.executable or "").lower():
+        out.append((sys.executable, "self"))
+    out.append((managed_python_path(), "managed"))
+    for name in ("python3.13", "python3.12", "python3.11", "python3",
+                 "python"):
+        found = shutil.which(name)
+        if found:
+            out.append((found, "system"))
+    if sys.platform.startswith("win"):
+        for base in (os.environ.get("LOCALAPPDATA", ""),
+                     os.environ.get("ProgramFiles", "")):
+            if base:
+                out += [(p, "system") for p in sorted(glob.glob(
+                    os.path.join(base, "Programs", "Python", "Python3*",
+                                 "python.exe")))]
+                out += [(p, "system") for p in sorted(glob.glob(
+                    os.path.join(base, "Python3*", "python.exe")))]
+    elif sys.platform == "darwin":
+        out += [(p, "system") for p in ("/opt/homebrew/bin/python3",
+                                        "/usr/local/bin/python3",
+                                        "/usr/bin/python3")]
+    else:
+        out += [(p, "system") for p in ("/usr/bin/python3",
+                                        "/usr/local/bin/python3")]
+    seen, uniq = set(), []
+    for path, source in out:
+        key = os.path.normcase(os.path.abspath(path)) if path else path
+        if key not in seen:
+            seen.add(key)
+            uniq.append((path, source))
+    return uniq
+
+
+def resolve_python(min_version=MIN_PYTHON):
+    """Newest usable Python >= min_version, or None. env/custom win."""
+    runnable = []
+    for path, source in python_candidates():
+        version = _probe_python(path)
+        if not version or version[:2] < min_version:
+            continue
+        if source in ("env", "custom"):
+            return {"path": path, "version": ".".join(map(str, version)),
+                    "source": source}
+        runnable.append((version, 1 if source == "self" else 0,
+                         path, source))
+    if not runnable:
+        return None
+    version, _self, path, source = max(runnable)
+    return {"path": path, "version": ".".join(map(str, version)),
+            "source": source}
+
+
+def python_install_offer():
+    """Managed Python runtime offer (Windows .exe without Python only)."""
+    if not sys.platform.startswith("win"):
+        return None
+    return dict(PYTHON_EMBED_WIN,
+                dest=os.path.join(deps_root(), "python-runtime"))
+
+
+def install_python_runtime(opener=None, background=False):
+    """Download the pinned python.org embeddable runtime (Windows)."""
+    offer = python_install_offer()
+    if not offer:
+        raise DepsError("No managed Python runtime for this platform; "
+                        "install Python 3.11+ and Tuneget will find it.")
+    dest = offer["dest"]
+    archive = os.path.join(deps_root(), "downloads", offer["file"])
+    staging = dest + ".staging-%d" % os.getpid()
+    shutil.rmtree(staging, ignore_errors=True)
+    _set_state("downloading", "python", 0,
+               "Downloading Python %s (~%d MB) from python.org"
+               % (offer["version"], round(offer["size"] / 1e6)),
+               background=background, size=offer["size"])
+    try:
+        download_verified(offer["url"], archive, offer["sha256"],
+                          offer["size"], opener=opener,
+                          progress=lambda p: _set_state(
+                              "downloading", "python", p, STATE["message"],
+                              background=background))
+        os.makedirs(staging, exist_ok=True)
+        root = os.path.abspath(staging)
+        with zipfile.ZipFile(archive) as z:
+            for info in z.infolist():
+                name = _safe_member_name(info.filename)
+                if not name or info.is_dir():
+                    continue
+                if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                    continue
+                target = os.path.abspath(os.path.join(root, name))
+                if not target.startswith(root + os.sep):
+                    raise DepsError("Unsafe path in Python archive.")
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with z.open(info) as src, open(target, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+        exe = os.path.join(staging, "python.exe")
+        if not _probe_python(exe):
+            raise DepsError("Downloaded Python does not run here.")
+        previous = dest + ".previous"
+        shutil.rmtree(previous, ignore_errors=True)
+        if os.path.isdir(dest):
+            os.replace(dest, previous)
+        try:
+            os.replace(staging, dest)
+        except Exception:
+            if os.path.isdir(previous):
+                os.replace(previous, dest)
+            raise
+    except Exception as e:
+        shutil.rmtree(staging, ignore_errors=True)
+        _set_state("error", "python", 0, "", str(e), background=background)
+        raise DepsError(str(e)) if not isinstance(e, DepsError) else e
+    finally:
+        _silent_remove(archive)
+    return resolve_python()
+
+
+def _ensure_python(opener=None, background=False):
+    py = resolve_python()
+    if py:
+        return py
+    if python_install_offer():
+        return install_python_runtime(opener=opener, background=background)
+    raise DepsError(
+        "Python 3.11+ was not found, and spotdl needs it. Install Python "
+        "(python.org / your package manager), or point Tuneget at one "
+        "with TUNEGET_PYTHON=/path/to/python, then retry.")
+
+
+def _dist_version(site_dir, dist):
+    """Version of an installed distribution from its .dist-info folder."""
+    if not site_dir or not os.path.isdir(site_dir):
+        return None
+    want = _norm_dist(dist)
+    for name in os.listdir(site_dir):
+        if name.endswith(".dist-info"):
+            base = name[:-len(".dist-info")]
+            dname, _, version = base.rpartition("-")
+            if _norm_dist(dname) == want and version:
+                return version
+    return None
+
+
+def _system_package_dirs():
+    return _system_yt_dlp_package_dirs()
+
+
+def _probe_lib(python, site_dir, dist):
+    """Actually import <dist> under <python> (from <site_dir> if given);
+    return its version or None. Cached by path+mtime."""
+    if not python:
+        return None
+    marker = os.path.join(site_dir, dist.replace("-", "_"),
+                          "__init__.py") if site_dir else python
+    try:
+        st = os.stat(marker)
+        key = (python, site_dir, dist, st.st_mtime, st.st_size)
+    except OSError:
+        key = (python, site_dir, dist, None, None)
+    if key in _lib_probe_cache:
+        return _lib_probe_cache[key]
+    code = ("import sys;"
+            + ("sys.path.insert(0,%r);" % site_dir if site_dir else "")
+            + "import importlib.metadata as md;"
+              "import %s;print(md.version(%r))"
+            % (dist.replace("-", "_"), dist))
+    version = None
+    try:
+        r = subprocess.run([python, "-c", code], capture_output=True,
+                           text=True, timeout=60)
+        if r.returncode == 0 and r.stdout.strip():
+            version = r.stdout.strip().splitlines()[-1].strip()
+    except Exception:
+        version = None
+    _lib_probe_cache[key] = version
+    return version
+
+
+def managed_lib_site(name):
+    return os.path.join(deps_root(), name, "current", "site-packages")
+
+
+def _shebang_python(exe):
+    try:
+        with open(exe, "rb") as f:
+            first = f.readline().decode("utf-8", "replace").strip()
+    except OSError:
+        return None
+    if first.startswith("#!"):
+        parts = first[2:].strip().split()
+        if parts:
+            interp = parts[-1] if os.path.basename(parts[0]) == "env" \
+                and len(parts) > 1 else parts[0]
+            if os.path.sep not in interp:
+                interp = shutil.which(interp) or interp
+            if os.path.isfile(interp):
+                return interp
+    return None
+
+
+def _python_for_site_dir(site_dir):
+    """Interpreter matching a .../python3.12/site-packages folder."""
+    m = re.search(r"python(\d+)\.(\d+)", site_dir or "")
+    if m:
+        for cand in ("python%s.%s" % m.groups(),):
+            found = shutil.which(cand) or (
+                "/usr/bin/" + cand if os.path.isfile("/usr/bin/" + cand)
+                else None)
+            if found:
+                return found
+    py = resolve_python()
+    return py["path"] if py else None
+
+
+def system_spotdl():
+    """An existing user spotdl that actually imports, or None.
+
+    Probes the `spotdl` command (via its shebang interpreter), a pipx
+    venv, and user/system site-packages. Existence is not enough."""
+    cands = []
+    exe = shutil.which("spotdl")
+    if exe and os.path.isfile(exe):
+        interp = _shebang_python(exe) or _python_for_site_dir("")
+        if interp:
+            cands.append((interp, None, exe))
+    home = os.path.expanduser("~")
+    for site in sorted(glob.glob(os.path.join(
+            home, ".local", "pipx", "venvs", "spotdl", "lib", "python*",
+            "site-packages"))):
+        venv_py = os.path.join(home, ".local", "pipx", "venvs", "spotdl",
+                               "bin", "python")
+        cands.append((venv_py if os.path.isfile(venv_py)
+                      else _python_for_site_dir(site), site, site))
+    for site in _system_package_dirs():
+        if _dist_version(site, "spotdl"):
+            cands.append((_python_for_site_dir(site), site, site))
+    best = None
+    for python, site, path in cands:
+        if not python or (_probe_python(python) or (0,))[:2] < MIN_PYTHON:
+            continue
+        version = _probe_lib(python, site, "spotdl")
+        if version and (best is None or _version_tuple(version)
+                        > _version_tuple(best["version"])):
+            best = {"version": version, "source": "system", "path": path,
+                    "site_packages": site, "python": python,
+                    "working": True}
+    return best
+
+
+def resolve_spotdl():
+    """The spotdl Tuneget will use, or None.
+
+    TUNEGET_SPOTDL / a user-picked path wins outright. Otherwise the
+    newest working copy (user-managed vs the user's own system copy)
+    wins; ties prefer the system copy. A copy only counts if it really
+    imports under its interpreter."""
+    st = load_state()
+    chosen = os.environ.get("TUNEGET_SPOTDL") or st.get("custom_spotdl")
+    if chosen:
+        source = "env" if os.environ.get("TUNEGET_SPOTDL") else "custom"
+        if os.path.isdir(chosen):  # a site-packages folder
+            python = _python_for_site_dir(chosen)
+            version = _probe_lib(python, chosen, "spotdl")
+            return {"version": version, "source": source, "path": chosen,
+                    "site_packages": chosen, "python": python,
+                    "working": bool(version)}
+        python = _shebang_python(chosen) or _python_for_site_dir("")
+        version = _probe_lib(python, None, "spotdl") if python else None
+        return {"version": version, "source": source, "path": chosen,
+                "site_packages": None, "python": python,
+                "working": bool(version)}
+    cands = []
+    site = managed_lib_site("spotdl")
+    rec = st.get("spotdl") or {}
+    if os.path.isdir(os.path.join(site, "spotdl")):
+        python = rec.get("python")
+        if not python or not os.path.isfile(python):
+            py = resolve_python()
+            python = py["path"] if py else None
+        version = _probe_lib(python, site, "spotdl") if python else None
+        if version:
+            cands.append({"version": version, "source": "managed",
+                          "path": site, "site_packages": site,
+                          "python": python, "working": True})
+    sys_sp = system_spotdl()
+    if sys_sp:
+        cands.append(sys_sp)
+    if not cands:
+        return None
+    return max(cands, key=lambda c: (_version_tuple(c["version"]),
+                                     1 if c["source"] == "system" else 0))
+
+
+def spotdl_install_offer():
+    py = resolve_python()
+    return {"name": "spotdl", "version": PINNED_SPOTDL,
+            "size": SPOTDL_DOWNLOAD_SIZE,
+            "installed_size": SPOTDL_INSTALLED_SIZE,
+            "source": "PyPI (spotdl)", "dest": managed_lib_site("spotdl"),
+            "python": py["path"] if py else None,
+            "python_offer": None if py else python_install_offer()}
+
+
+def resolve_rich():
+    """Newest rich: user-managed folder vs a system copy importable by
+    this interpreter. Ties prefer the system copy."""
+    cands = []
+    site = managed_lib_site("rich")
+    version = _dist_version(site, "rich")
+    if version and os.path.isdir(os.path.join(site, "rich")):
+        cands.append({"version": version, "source": "managed",
+                      "path": site, "site_packages": site,
+                      "working": True})
+    try:
+        import importlib.metadata as md
+        import importlib.util as iu
+        spec = iu.find_spec("rich")
+        if spec and spec.origin and managed_lib_site("rich") not in \
+                (spec.origin or ""):
+            cands.append({"version": md.version("rich"),
+                          "source": "system",
+                          "path": os.path.dirname(os.path.dirname(
+                              spec.origin)),
+                          "site_packages": None, "working": True})
+    except Exception:
+        pass
+    if not cands:
+        return None
+    return max(cands, key=lambda c: (_version_tuple(c["version"]),
+                                     1 if c["source"] == "system" else 0))
+
+
+def activate_rich():
+    """Put the managed rich on sys.path if it is the newest copy.
+    Returns True when `import rich` will work. Never downloads."""
+    try:
+        import importlib.util as iu
+        if iu.find_spec("rich") is not None:
+            return True
+    except Exception:
+        pass
+    site = managed_lib_site("rich")
+    if os.path.isdir(os.path.join(site, "rich")):
+        if site not in sys.path:
+            sys.path.insert(0, site)
+        try:
+            import importlib
+            importlib.invalidate_caches()
+            return importlib.util.find_spec("rich") is not None
+        except Exception:
+            return False
+    return False
+
+
+def _pip_command(python, opener=None, background=False):
+    """A pip invocation for <python>: its own pip if it has one, else a
+    pinned SHA-256-verified pip wheel run from the deps folder."""
+    try:
+        r = subprocess.run([python, "-m", "pip", "--version"],
+                           capture_output=True, text=True, timeout=30)
+        if r.returncode == 0 and "pip" in (r.stdout or ""):
+            return [python, "-m", "pip"]
+    except Exception:
+        pass
+    wheel = os.path.join(deps_root(), "downloads", PIP_WHEEL["file"])
+    ok = os.path.isfile(wheel)
+    if ok:
+        h = hashlib.sha256()
+        with open(wheel, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 256), b""):
+                h.update(chunk)
+        ok = h.hexdigest() == PIP_WHEEL["sha256"]
+    if not ok:
+        _set_state("downloading", "pip", 0,
+                   "Downloading pip (~2 MB) from PyPI to install "
+                   "libraries for your user", background=background,
+                   size=PIP_WHEEL["size"])
+        download_verified(PIP_WHEEL["url"], wheel, PIP_WHEEL["sha256"],
+                          PIP_WHEEL["size"], opener=opener)
+    bootstrap = ("import sys;sys.path.insert(0,%r);"
+                 "from pip._internal.cli.main import main;"
+                 "sys.exit(main(sys.argv[1:]))" % wheel)
+    return [python, "-c", bootstrap]
+
+
+def _pypi_file_digest(dist, version, filename, opener=None):
+    with _open(PYPI_API % (dist, version), opener) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    for f in data.get("urls", []):
+        if f["filename"] == filename:
+            return f["digests"]["sha256"], f["size"]
+    return None, None
+
+
+def _verify_wheels(wheel_dir, opener=None):
+    """Verify EVERY downloaded wheel against PyPI's published SHA-256."""
+    verified = []
+    for fname in sorted(os.listdir(wheel_dir)):
+        if not fname.endswith(".whl"):
+            continue
+        parts = fname[:-4].split("-")
+        dist, version = parts[0], parts[1]
+        digest, _size = _pypi_file_digest(dist, version, fname,
+                                          opener=opener)
+        if not digest:
+            raise DepsError("PyPI has no digest for %s; refusing to "
+                            "install an unverifiable wheel." % fname)
+        h = hashlib.sha256()
+        with open(os.path.join(wheel_dir, fname), "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 256), b""):
+                h.update(chunk)
+        if h.hexdigest().lower() != digest.lower():
+            raise DepsError("Checksum mismatch for %s -- discarded, "
+                            "nothing was installed." % fname)
+        verified.append(fname)
+    if not verified:
+        raise DepsError("No wheels were downloaded.")
+    return verified
+
+
+def _prune_site(site):
+    """Drop spotdl's unused web stack etc. from a staging tree, leaving
+    the tiny stubs its imports expect (same policy as the old vendor)."""
+    for name in ("PIL", "pillow.libs", "pymongo", "bson", "gridfs",
+                 "redis", "fastapi", "starlette", "uvicorn",
+                 "datastar_py", "multipart", "jinja2", "h11", "anyio",
+                 "opentelemetry", "bin"):
+        shutil.rmtree(os.path.join(site, name), ignore_errors=True)
+    for pkg, body in [
+            ("redis", "class RedisError(Exception): pass\n"
+                      "class Redis:\n def __init__(s,*a,**k): "
+                      "raise RedisError('redis not installed')\n"),
+            ("pymongo", "class MongoClient:\n"
+                        " def __init__(s,*a,**k): "
+                        "raise RuntimeError('pymongo not installed')\n")]:
+        folder = os.path.join(site, pkg)
+        if not os.path.isdir(folder):
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, "__init__.py"), "w") as f:
+                f.write(body)
+    web = os.path.join(site, "spotdl", "web")
+    if os.path.isdir(os.path.join(site, "spotdl")):
+        shutil.rmtree(web, ignore_errors=True)
+        os.makedirs(web, exist_ok=True)
+        open(os.path.join(web, "__init__.py"), "w").close()
+        for rel, body in [("spotdl/console/web.py",
+                           "def web(*a,**k): raise RuntimeError("
+                           "'spotdl web UI not installed')\n"),
+                          ("spotdl/utils/web.py", "")]:
+            p = os.path.join(site, rel)
+            if os.path.isdir(os.path.dirname(p)):
+                with open(p, "w") as f:
+                    f.write(body)
+    for dirpath, dirs, files in os.walk(site):
+        if "__pycache__" in dirs:
+            shutil.rmtree(os.path.join(dirpath, "__pycache__"),
+                          ignore_errors=True)
+            dirs.remove("__pycache__")
+        for f in files:
+            if f.endswith(".pyc"):
+                _silent_remove(os.path.join(dirpath, f))
+            elif f.endswith(".so") and not sys.platform.startswith("win"):
+                # Native wheels ship unstripped (curl_cffi alone drops
+                # ~24 MB); strip like the old vendor prune did.
+                subprocess.run(["strip", "--strip-unneeded",
+                                os.path.join(dirpath, f)],
+                               stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+
+
+def install_python_lib(name, version, opener=None, background=False,
+                       size_hint=None):
+    """Install <name>==<version> (+ its closure) for the user.
+
+    pip download -> verify every wheel's SHA-256 against PyPI ->
+    install offline from those verified wheels into staging -> prune ->
+    import health test in a subprocess -> atomic swap, previous tree
+    kept for rollback. On any failure the working copy is untouched."""
+    py = _ensure_python(opener=opener, background=background)
+    python = py["path"]
+    root = os.path.join(deps_root(), name)
+    staging = os.path.join(root, ".staging-%d" % os.getpid())
+    wheels = os.path.join(staging, "wheels")
+    site = os.path.join(staging, "site-packages")
+    shutil.rmtree(staging, ignore_errors=True)
+    os.makedirs(wheels, exist_ok=True)
+    os.makedirs(site, exist_ok=True)
+    _set_state("downloading", name, 0,
+               "Downloading %s %s (~%d MB) from PyPI"
+               % (name, version, round((size_hint or 0) / 1e6)),
+               background=background, size=size_hint)
+    try:
+        pip = _pip_command(python, opener=opener, background=background)
+        env = dict(os.environ, PIP_DISABLE_PIP_VERSION_CHECK="1",
+                   PYTHONNOUSERSITE="1")
+        r = subprocess.run(
+            pip + ["download", "--only-binary=:all:", "--no-cache-dir",
+                   "--index-url", "https://pypi.org/simple",
+                   "--dest", wheels, "%s==%s" % (name, version)],
+            capture_output=True, text=True, timeout=900, env=env)
+        if r.returncode != 0:
+            raise DepsError("pip download failed: %s"
+                            % (r.stderr or r.stdout or "")[-400:])
+        _set_state("installing", name, 60,
+                   "Verifying %s wheels (SHA-256)…" % name,
+                   background=background)
+        verified = _verify_wheels(wheels, opener=opener)
+        keep = [os.path.join(wheels, f) for f in verified
+                if _norm_dist(f.split("-")[0]) not in _DROP_WHEELS]
+        r = subprocess.run(
+            pip + ["install", "--no-index", "--no-deps", "--no-compile",
+                   "--no-cache-dir", "--target", site] + keep,
+            capture_output=True, text=True, timeout=900, env=env)
+        if r.returncode != 0:
+            raise DepsError("pip install failed: %s"
+                            % (r.stderr or r.stdout or "")[-400:])
+        shutil.rmtree(wheels, ignore_errors=True)
+        if name == "spotdl":
+            _prune_site(site)
+        _set_state("installing", name, 90,
+                   "Testing %s %s…" % (name, version),
+                   background=background)
+        got = _probe_lib(python, site, name)
+        if got != version:
+            raise DepsError(
+                "Downloaded %s failed its import test (%s); keeping the "
+                "previous copy." % (name, got or "does not import"))
+        # Atomic swap with rollback.
+        current = os.path.join(root, "current")
+        previous = os.path.join(root, "previous")
+        final_site = os.path.join(staging, "final")
+        os.replace(site, final_site)
+        os.makedirs(final_site, exist_ok=True)
+        holder = os.path.join(staging, "holder")
+        os.makedirs(holder)
+        os.replace(final_site, os.path.join(holder, "site-packages"))
+        shutil.rmtree(previous, ignore_errors=True)
+        had_current = os.path.isdir(current)
+        if had_current:
+            os.replace(current, previous)
+        try:
+            os.replace(holder, current)
+            if _probe_lib(python, managed_lib_site(name), name) != version:
+                raise DepsError("Installed %s failed its run check."
+                                % name)
+        except Exception:
+            shutil.rmtree(current, ignore_errors=True)
+            if had_current and os.path.isdir(previous):
+                os.replace(previous, current)  # rollback
+            raise
+    except Exception as e:
+        _set_state("error", name, 0, "", str(e), background=background)
+        raise DepsError(str(e)) if not isinstance(e, DepsError) else e
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    record = {"version": version, "path": managed_lib_site(name),
+              "python": python, "installed_at": time.time()}
+    _update_state(**{name: record})
+    _set_state("done", name, 100, "%s %s installed." % (name, version),
+               background=background)
+    return record
+
+
+def pypi_latest(dist, opener=None):
+    with _open(PYPI_LATEST_API % dist, opener) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    return data["info"]["version"]
+
+
+def install_spotdl(version=None, opener=None, background=False,
+                   force=False):
+    """Consent action for Spotify. Reuses a working existing spotdl
+    that is already current -- never downloads a duplicate."""
+    version = version or PINNED_SPOTDL
+    existing = resolve_spotdl()
+    if existing and existing.get("working") and not force and \
+            _version_tuple(existing["version"]) >= _version_tuple(version):
+        _update_state(spotdl_consent=True, spotdl_declined_at=None)
+        return dict(existing, skipped="already-current")
+    rec = install_python_lib("spotdl", version, opener=opener,
+                             background=background,
+                             size_hint=SPOTDL_DOWNLOAD_SIZE)
+    _update_state(spotdl_consent=True, spotdl_declined_at=None)
+    return rec
+
+
+def install_rich(version=None, opener=None, background=False,
+                 force=False):
+    version = version or PINNED_RICH
+    existing = resolve_rich()
+    if existing and not force and \
+            _version_tuple(existing["version"]) >= _version_tuple(version):
+        return dict(existing, skipped="already-current")
+    rec = install_python_lib("rich", version, opener=opener,
+                             background=background,
+                             size_hint=RICH_DOWNLOAD_SIZE)
+    _update_state(rich_consent=True, rich_declined_at=None)
+    return rec
+
+
+def set_custom_spotdl(path):
+    path = os.path.abspath(os.path.expanduser((path or "").strip()))
+    _update_state(custom_spotdl=path)
+    resolved = resolve_spotdl()
+    if not resolved or not resolved.get("working"):
+        _update_state(custom_spotdl=None)
+        raise DepsError("That path does not run as spotdl: %s" % path)
+    return resolved
+
+
+def set_custom_python(path):
+    path = os.path.abspath(os.path.expanduser((path or "").strip()))
+    version = _probe_python(path)
+    if not version or version[:2] < MIN_PYTHON:
+        raise DepsError("That file is not Python 3.11+: %s" % path)
+    _update_state(custom_python=path)
+    return {"path": path, "version": ".".join(map(str, version)),
+            "source": "custom"}

@@ -23,9 +23,10 @@ background** (below).
 | Dependency | In the package? | How it is obtained | Updates |
 |---|---|---|---|
 | **ffmpeg + ffprobe** (~65 MB download on Linux, ~206 MB on Windows) | **No** — removed from the Snap in 1.6.0, only `Recommends:` in the `.deb`, never in the `.exe` | Existing system/custom ffmpeg if runnable and current (reused, never re-downloaded); otherwise, after the user agrees, a pinned build from [yt-dlp/FFmpeg-Builds](https://github.com/yt-dlp/FFmpeg-Builds) (the builds yt-dlp recommends), SHA-256 verified | Automatic after consent: latest FFmpeg-Builds release, verified against the SHA-256 digest GitHub publishes for the asset |
-| **yt-dlp** (3.2 MB wheel, changes often) | Small pure-Python **baseline only**, so the very first run works before consent/offline | An existing current system yt-dlp (pip/pipx/apt/Homebrew) is reused and put first on `sys.path`; only when every existing copy is older is the newest wheel from [PyPI](https://pypi.org/project/yt-dlp/) downloaded, SHA-256 verified, import-tested, installed for the user and activated on the next start | Automatic after consent; a broken external copy falls back to the bundled baseline |
-| **spotdl** | Yes — bundled library | Shipped with Tuneget | With Tuneget releases. spotdl is a library API with a large native dependency tree (curl_cffi, rapidfuzz, pydantic-core, …); moving it into a user-managed venv would risk breaking Spotify, and the package already prunes its heavy optional parts (Pillow, pymongo, redis, spotdl-web). This is the one deliberate exception. |
-| **rich** and other small Python libraries | Yes | Shipped with Tuneget | With Tuneget releases; removing them would break first run for a negligible saving |
+| **yt-dlp** (3.2 MB wheel, changes often) | **No** — the bundled baseline was removed in 1.7.0 | An existing current system yt-dlp (pip/pipx/apt/Homebrew) is reused and put first on `sys.path`; only when every existing copy is older (or none exists) is the newest wheel from [PyPI](https://pypi.org/project/yt-dlp/) downloaded after consent, SHA-256 verified, import-tested and installed for the user. Without it, YouTube features show a clear install/repair state | Automatic after consent |
+| **spotdl** (~42 MB download) | **No** — external since 1.7.0 | Consent is asked on **first Spotify use** (Install now / Later; Later is remembered, no nagging; `-y`/`--json-events`/pipes are not consent). An existing working spotdl (pip/pipx/system, probed by actually importing it) is reused — newest wins, ties prefer yours, `TUNEGET_SPOTDL`/a picked path always wins. Otherwise pinned spotdl + its closure are downloaded from PyPI with pip, **every wheel verified against PyPI's SHA-256**, installed offline from those verified wheels into `<deps>/spotdl/current/site-packages`, pruned (no spotdl-web/Pillow/pymongo/redis/fastapi), import-tested, then swapped in atomically with the previous tree kept for rollback. It runs in its own subprocess under a real Python 3.11+ (yours, or — Windows .exe with no Python — the official python.org embeddable runtime, pinned + SHA-256, offered in the same consent). Without spotdl, Spotify preview still works and downloads show an install/repair state; YouTube/local features are unaffected | Automatic after Spotify consent: newest PyPI release, same verify/test/swap/rollback, in the background, never disturbing a running download |
+| **rich** (~2 MB download) | **No** — external since 1.7.0 | Installed for the user with the general first-run consent, or on first terminal-dashboard use; an existing copy is reused. Without it the CLI is plain text | Automatic after consent |
+| **pywebview** (+ bottle/proxy_tools, ~1.8 MB) | Yes — the one deliberate exception | Shipped with Tuneget: it **is** the desktop window that shows the consent dialog itself, and its GTK/WebKit backend must match the system | With Tuneget releases |
 
 ## First run / consent
 
@@ -77,7 +78,9 @@ install it with `brew install ffmpeg` and Tuneget finds it automatically.
 - Overrides: `TUNEGET_DEPS_DIR`, or `TUNEGET_HOME/deps`
 
 Layout: `ffmpeg/current/bin/{ffmpeg,ffprobe}` (+ `ffmpeg/previous` kept
-for rollback), `python/yt-dlp-<version>/`, and `state.json` (consent,
+for rollback), `python/yt-dlp-<version>/`,
+`spotdl/current/site-packages/` (+ `spotdl/previous`), `rich/current/`,
+`python-runtime/` (Windows only, if needed), and `state.json` (consent,
 versions, last update check, auto-update setting). Downloads are staged,
 verified, run/import-tested, then swapped in atomically; if the new copy
 fails its check, the previous copy is restored.
@@ -119,6 +122,7 @@ tg deps --auto-update
 ```bash
 tg deps            # status: versions, sources, folder, last check
 tg deps install    # consent + install only what is missing/old (existing current copies are reused)
+tg deps install spotdl   # just spotdl (Spotify) / rich / yt-dlp / ffmpeg / all
 tg deps update     # update managed copies now
 tg deps check      # check for updates, download nothing
 tg deps --ffmpeg-path /usr/bin/ffmpeg   # use an existing ffmpeg
@@ -131,7 +135,10 @@ Scripts must pass consent explicitly: `tg deps install --yes`.
 ## Privacy / sources
 
 Dependency downloads go only to GitHub (`yt-dlp/FFmpeg-Builds` releases and
-its API) and PyPI (`yt-dlp`), over HTTPS, with SHA-256 verification.
+its API), PyPI (`yt-dlp`, `spotdl`, `rich` and their closures, plus a
+pinned pip wheel when the interpreter has no pip) and — Windows only,
+when no Python exists — python.org (embeddable runtime), over HTTPS,
+with SHA-256 verification of every file/wheel.
 No telemetry is sent; the update check asks those two sources what the
 newest version is, at most once a day, and only after you consented to a
 managed install. Declining (Later) means no dependency downloads at all.

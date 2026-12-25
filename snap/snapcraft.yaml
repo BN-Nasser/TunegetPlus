@@ -1,6 +1,6 @@
 name: tuneget
 base: core24
-version: "1.6.2"
+version: "1.7.0"
 summary: Download YouTube & Spotify — preview, pick quality, done
 description: |
   Tuneget+ downloads YouTube videos and playlists and Spotify playlists
@@ -18,11 +18,13 @@ description: |
   defaults, `tuneget.tg` alone opens the keyboard dashboard, `tuneget.tg
   doctor` checks your setup. Arabic labels with `--lang ar`.
 
-  Small by design: ffmpeg is NOT bundled in this snap. On first use
-  Tuneget asks, then installs a verified ffmpeg + ffprobe for your user
-  (in the snap's user data folder, no admin) and keeps it and yt-dlp up
-  to date automatically. Without it, downloads use a pre-merged format.
-  Manage it any time: `tuneget.tg deps` or Settings > Dependencies.
+  Small by design: ffmpeg, yt-dlp, spotdl and rich are NOT bundled in
+  this snap. Existing copies on your computer are reused and never
+  downloaded again. Otherwise, on first use Tuneget asks, then installs
+  verified copies for your user (in the snap's user data folder, no
+  admin) and keeps them up to date automatically in the background.
+  Without ffmpeg, downloads use a pre-merged format. Manage everything
+  any time: `tuneget.tg deps` or Settings > Dependencies.
 
   Download only content you have the right to download.
 grade: stable
@@ -108,7 +110,19 @@ parts:
       - -lib/python3.12/site-packages/fastapi/**
       - -lib/python3.12/site-packages/starlette/**
       - -lib/python3.12/site-packages/uvicorn/**
-      - -lib/python3.12/site-packages/spotdl/web/**
+      # Guard: heavy libraries are external since 1.7.0 -- if a build
+      # ever pulls them in again, they must not reach the snap.
+      - -lib/python3.12/site-packages/spotdl/**
+      - -lib/python3.12/site-packages/yt_dlp/**
+      - -lib/python3.12/site-packages/yt_dlp_ejs/**
+      - -lib/python3.12/site-packages/rich/**
+      - -lib/python3.12/site-packages/pygments/**
+      - -lib/python3.12/site-packages/curl_cffi/**
+      - -lib/python3.12/site-packages/rapidfuzz/**
+      - -lib/python3.12/site-packages/pydantic/**
+      - -lib/python3.12/site-packages/pydantic_core/**
+      - -lib/python3.12/site-packages/pykakasi/**
+      - -lib/python3.12/site-packages/Cryptodome/**
     override-build: |
       unset PYTHONPATH
       craftctl default

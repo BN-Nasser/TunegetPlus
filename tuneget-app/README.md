@@ -23,7 +23,7 @@ Paste links, preview exactly what will be fetched (thumbnails included), pick qu
 
 ## Install
 
-Tuneget stays **small**: **ffmpeg** (mp3 conversion, merging best video+audio, subtitles, chapters) is **not bundled** into the program. On first use Tuneget asks, then installs a verified copy for your user (no admin) — or uses an ffmpeg you already have — and keeps it and **yt-dlp** up to date automatically. Without ffmpeg, downloads still work with a pre-merged format / original audio. Details: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md). Python 3.9+ is needed for every route except the ready-made executable.
+Tuneget stays **small**: **nothing heavy is bundled** — not ffmpeg, not yt-dlp, not spotdl, not rich. Existing copies are reused; otherwise on first use Tuneget asks, then installs verified copies for your user (no admin) and keeps them up to date automatically in the background. spotdl is asked separately on first Spotify use. Without ffmpeg, downloads still work with a pre-merged format / original audio. Details: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md). Python 3.11+ is needed for every route except the ready-made executable.
 
 ### A. Windows or Linux program (no Python)
 Open the **Releases** page and download `tuneget.exe` (Windows) or `tuneget` (Linux), built by GitHub Actions.
@@ -83,7 +83,7 @@ Every error ends with the next step to try, not a stack trace.
 | `tg queue` | Unfinished queue saved from the last session |
 | `tg retry` | Re-download missing files + unfinished queue items |
 | `tg doctor` / `health` | ffmpeg, yt-dlp, node, spotdl, GPU, embed defaults |
-| `tg deps` | External dependencies: status · `tg deps install\|update\|check` (ffmpeg + yt-dlp, user-installed, auto-updated) |
+| `tg deps` | External dependencies: status · `tg deps install\|update\|check` (ffmpeg, yt-dlp, spotdl, rich — user-installed, auto-updated) |
 | `tg tui` | Dashboard: `↑↓/jk` move · `Enter` open · `d` download · `p` preview · `s` search · `l` library · `h` doctor · `v` paste · `r` retry · `a` عربي/EN · `?` help · `q` quit |
 | `tg get <url> …` | Full power: `--at 03:00` schedule · `--limit 500` KB/s · `--preset clean\|artist-title\|date-title\|channel-title\|numbered` · `--subs en,ar` · `--sponsorblock remove` · `--trim 01:30-04:00` · `--json-events` |
 

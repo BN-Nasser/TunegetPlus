@@ -13,6 +13,11 @@ something Tuneget can fix from inside; numbers/URLs stay LTR on purpose.
 import io, os, re, shutil, subprocess, sys
 
 try:
+    from . import deps as _deps
+    _deps.activate_rich()  # user-managed rich (not bundled since 1.7.0)
+except Exception:
+    pass
+try:
     from rich.console import Console, Group
     from rich.panel import Panel
     from rich.table import Table
@@ -140,7 +145,38 @@ def state_label(state, lang="en"):
     return "%s %s" % (icons.get(state, "•"), state)
 
 
+class _PlainTable:
+    """rich-free table: same add_column/add_row API, plain text out.
+    rich is external since 1.7.0, so the CLI must work without it."""
+
+    def __init__(self, title=""):
+        self.title = title
+        self.cols = []
+        self.rows = []
+        self.caption = None
+        self.caption_style = None
+
+    def add_column(self, name="", **kw):
+        self.cols.append(str(name))
+
+    def add_row(self, *cells):
+        self.rows.append([re.sub(r"\[[^\]]*\]", "", str(c))
+                          for c in cells])
+
+    def __str__(self):
+        lines = [self.title] if self.title else []
+        if self.cols:
+            lines.append("  ".join(self.cols))
+        for row in self.rows:
+            lines.append("  ".join(row))
+        if self.caption:
+            lines.append(str(self.caption))
+        return "\n".join(lines)
+
+
 def _table(title, lang="en"):
+    if not HAVE_RICH:
+        return _PlainTable(title)
     tb = Table(title=title, title_style="bold " + ACCENT, border_style=MUTED,
                header_style="bold " + ACCENT2, expand=False, pad_edge=True)
     return tb
@@ -250,8 +286,10 @@ def doctor_table(diag, data_folder="", lang="en", settings=None):
         tb.add_row(name, mark, str(detail or ""))
 
     row("yt-dlp", bool(diag.get("yt_dlp")),
-        "%s (%s)" % (diag.get("yt_dlp"),
-                     diag.get("yt_dlp_source") or "bundled"))
+        ("%s (%s)" % (diag.get("yt_dlp"),
+                      diag.get("yt_dlp_source") or "existing"))
+        if diag.get("yt_dlp") else
+        "not bundled: `tg deps install` (user install, auto-updated)")
     row("ffmpeg", bool(diag.get("ffmpeg")),
         ("%s (%s) %s" % (diag.get("ffmpeg_version") or "",
                          diag.get("ffmpeg_source") or "",
@@ -264,8 +302,19 @@ def doctor_table(diag, data_folder="", lang="en", settings=None):
             "folder: %s" % (dep.get("root") or ""), optional=True)
     row("node", bool(diag.get("node")),
         "" if diag.get("node") else "optional, helps some YouTube links", optional=True)
+    sp = dep.get("spotdl") or {}
     row("spotdl", bool(diag.get("spotdl")),
-        diag.get("spotdl") or "needed for Spotify links")
+        ("%s (%s) %s" % (diag.get("spotdl"), sp.get("source") or "",
+                         sp.get("path") or ""))
+        if diag.get("spotdl") else
+        "not bundled; Spotify only: `tg deps install spotdl`",
+        optional=True)
+    rc = dep.get("rich") or {}
+    row("rich", bool(rc.get("found")),
+        ("%s (%s)" % (rc.get("version"), rc.get("source") or ""))
+        if rc.get("found") else
+        "not bundled; dashboard only: `tg deps install rich`",
+        optional=True)
     row("NVENC", bool(diag.get("nvenc")), "NVIDIA encoder", optional=True)
     row("VAAPI", bool(diag.get("vaapi")), "Intel/AMD encoder", optional=True)
     s = settings or {}
@@ -281,6 +330,13 @@ def doctor_table(diag, data_folder="", lang="en", settings=None):
 
 def menu_panel(version, lang="en", selected=0):
     entries = menu_entries(lang)
+    if not HAVE_RICH:
+        lines = ["♪ Tuneget %s — %s" % (version, t(lang, "tagline")), ""]
+        for i, (key, label, desc) in enumerate(entries):
+            lines.append("%s [%s] %-26s %s"
+                         % ("▸" if i == selected else " ", key, label, desc))
+        lines += ["", t(lang, "hint_keys")]
+        return "\n".join(lines)
     lines = []
     for i, (key, label, desc) in enumerate(entries):
         marker = "▸" if i == selected else " "
@@ -321,7 +377,7 @@ def help_panel(lang="en"):
         ("tg queue", "unfinished queue saved from last session"),
         ("tg retry", "re-download missing files / unfinished items"),
         ("tg doctor", "health check (alias: health)"),
-        ("tg deps", "ffmpeg/yt-dlp status · `tg deps install|update|check`"),
+        ("tg deps", "ffmpeg/yt-dlp/spotdl/rich status · `tg deps install|update|check`"),
         ("tg tui", "this dashboard · tg alone opens it in a terminal"),
         ("tg get <url> …", "full power: --at 03:00 schedule · --limit 500 KB/s ·"),
         ("", "--preset clean|artist-title|date-title|channel-title|numbered ·"),
@@ -337,6 +393,8 @@ def help_panel(lang="en"):
 
 
 def error_panel(message, hint="", lang="en"):
+    if not HAVE_RICH:
+        return "✗ %s%s" % (message, ("\n→ " + hint) if hint else "")
     body = [Text("✗ " + str(message), style="bold " + BAD)]
     if hint:
         body.append(Text("→ " + hint, style=WARN))
@@ -354,7 +412,8 @@ _HINTS = [
     ("ffmpeg", "ffmpeg is not bundled. Install it for your user: "
                "`tg deps install` (verified download, auto-updated, no "
                "admin), or use a system ffmpeg. Then `tg doctor`."),
-    ("spotdl", "Spotify needs spotdl: pip install spotdl. Then `tg doctor`."),
+    ("spotdl", "Spotify needs spotdl (not bundled): `tg deps install "
+               "spotdl` installs it for your user. Then `tg doctor`."),
     ("network", "Network hiccup — check the connection and run `tg retry`."),
     ("timed out", "Network hiccup — check the connection and run `tg retry`."),
     ("age", "Age-restricted: retry with --cookies-from-browser chrome."),

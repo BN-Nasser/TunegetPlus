@@ -18,8 +18,9 @@ Description: Download YouTube & Spotify with preview and quality choice
  only (mp3, m4a, opus), choose the folder, and manage a queue with
  pause/resume, SponsorBlock, subtitles, chapters and trim.
  .
- ffmpeg is not bundled (small package): on first use Tuneget asks, then
- installs a verified copy for your user and keeps it and yt-dlp up to
- date automatically. A system ffmpeg is used when present.
+ ffmpeg, yt-dlp, spotdl and rich are not bundled (small package):
+ existing copies are reused, otherwise on first use Tuneget asks, then
+ installs verified copies for your user and keeps them up to date
+ automatically in the background.
  .
  Download only content you have the right to download.

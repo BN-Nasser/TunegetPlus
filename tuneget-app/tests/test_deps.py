@@ -86,7 +86,31 @@ class DepsTestCase(unittest.TestCase):
         w = mock.patch.object(deps.shutil, "which", return_value=None)
         w.start()
         self.addCleanup(w.stop)
+        for k in ("TUNEGET_SPOTDL", "TUNEGET_PYTHON"):
+            os.environ.pop(k, None)
+        # isolate from host spotdl/rich; rich install is stubbed so
+        # install_all never shells out to pip in unit tests
+        for target, kw in (
+                (deps, {"system_spotdl": mock.Mock(return_value=None),
+                        "install_rich": mock.Mock(
+                            return_value={"version": deps.PINNED_RICH,
+                                          "skipped": "test"})}),):
+            m = mock.patch.multiple(target, **kw)
+            m.start()
+            self.addCleanup(m.stop)
+        # a pre-existing managed yt-dlp (old) so needs_consent reflects
+        # ffmpeg only, as these tests intend; yt-dlp-specific tests
+        # override as needed
+        yd = os.path.join(self.tmp.name, "python", "yt-dlp-2020.1.1",
+                          "yt_dlp")
+        os.makedirs(yd)
+        deps.save_state({"yt_dlp": {
+            "version": "2020.1.1",
+            "path": os.path.join(self.tmp.name, "python",
+                                 "yt-dlp-2020.1.1")}})
         deps._probe_cache.clear()
+        deps._lib_probe_cache.clear()
+        deps._py_probe_cache.clear()
         deps._set_state("idle", "", 0, "", "")
 
 
@@ -239,7 +263,8 @@ class TestYtDlp(DepsTestCase):
                 "file": "yt_dlp.whl", "source": "test"}
         with self.assertRaises(deps.DepsError):
             deps.install_yt_dlp(info, opener=_opener(payload))
-        self.assertIsNone(deps.external_yt_dlp())
+        # the pre-existing copy is untouched
+        self.assertEqual(deps.external_yt_dlp()["version"], "2020.1.1")
 
 
 class TestUpdates(DepsTestCase):
