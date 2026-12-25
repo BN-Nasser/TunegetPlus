@@ -26,9 +26,9 @@
   (`network-status` plug, dummy GIO proxy resolver, `no_proxy` for
   localhost), external dependencies are still reused and auto-updated
   in the background, and the icon is unchanged.
-- CI now prints the built snap size and fails if the installed snap
-  contains ffmpeg/ffprobe/spotdl/yt_dlp/rich or lacks the
-  `network-status` plug.
+- The cleanup part itself fails the build if ffmpeg/ffprobe/
+  spotdl/yt_dlp/rich are present in the prime tree; the publish gate
+  in packaging/store-listing.md covers size and `network-status`.
 
 ## 1.7.0 — 2026-12-25 (nothing bundled: spotdl, yt-dlp and rich external too)
 - The package is now truly small: ffmpeg, yt-dlp, spotdl and rich are
