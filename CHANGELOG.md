@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.6.2 — 2026-12-25 (fix: blank desktop window in the Snap)
+- The Snap window no longer opens blank/black with a tiny
+  `GDBus.Error:org.freedesktop.portal.Error.NotAllowed` line. Root
+  cause: the Snapcraft gnome extension enables GTK portals, so
+  WebKit/GLib ask xdg-desktop-portal about network/proxy before
+  loading even the local `http://127.0.0.1:8765` UI, and the portal
+  refuses sandboxed apps without a connected `network-status` plug.
+  The snap now plugs `network-status`, sets the dummy GIO proxy
+  resolver for the desktop app (the window only loads the local UI;
+  thumbnails are proxied by the local server) and pins `no_proxy`
+  for localhost; the app applies the same hardening itself when it
+  detects it is running in a snap.
+- The window is never silently blank again: the local server is
+  checked before the window opens, a graphite/amber starting screen
+  shows while it comes up, and any remaining load failure shows a
+  clear error screen with Retry and Open in browser. If the usual
+  port is busy (an older Tuneget still running), a free local port
+  is used instead of failing to open.
+- No dependency changes: ffmpeg/yt-dlp stay external, existing copies
+  are reused, background updates and `tg` are unchanged.
+
 ## 1.6.1 — 2026-12-24 (reuse existing dependencies, background updates)
 - An existing dependency is never downloaded again: a runnable system /
   custom ffmpeg+ffprobe and a current system yt-dlp are reused as-is

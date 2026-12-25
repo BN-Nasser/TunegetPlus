@@ -230,8 +230,15 @@ def serve(port=8765, open_browser=True, use_window=True):
     global MGR, SUBS
     MGR = core.Manager()
     SUBS = core.Subscriptions(MGR)
-    srv = ThreadingHTTPServer(("127.0.0.1", port), H)  # local only
-    url = f"http://127.0.0.1:{port}"
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", port), H)  # local only
+    except OSError:
+        # Port taken (e.g. an older Tuneget still running): take a free
+        # local port instead of crashing before any window appears.
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        print(f"{APP_NAME}: port {port} busy, using "
+              f"{srv.server_address[1]} instead.")
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
     if open_browser and use_window:
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         from .desktop import open_desktop_window

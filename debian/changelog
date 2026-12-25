@@ -1,3 +1,14 @@
+tunegetplus (1.6.2) noble; urgency=medium
+
+  * Fix blank desktop window in the Snap: plug network-status so
+    xdg-desktop-portal answers WebKit/GLib network/proxy queries
+    (GTK_USE_PORTAL from the gnome extension), dummy GIO proxy
+    resolver + no_proxy for the local UI, in-app snap hardening,
+    starting/error screen with Retry and Open in browser instead of
+    a blank window, free-port fallback when 8765 is busy.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Fri, 25 Dec 2026 04:00:00 +0200
+
 tunegetplus (1.6.1) noble; urgency=medium
 
   * Reuse existing dependencies: a current system ffmpeg/ffprobe or
