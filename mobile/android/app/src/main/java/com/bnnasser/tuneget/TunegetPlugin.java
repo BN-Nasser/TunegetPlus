@@ -191,7 +191,7 @@ public class TunegetPlugin extends Plugin {
             try {
                 ensureEngine();
                 YoutubeDL.UpdateStatus status =
-                        YoutubeDL.getInstance().updateYoutubeDL(getContext());
+                        YoutubeDL.getInstance().updateYoutubeDL(getContext(), YoutubeDL.UpdateChannel._STABLE);
                 JSObject r = new JSObject();
                 r.put("message", status == YoutubeDL.UpdateStatus.DONE
                         ? "Engine updated" : "Engine is up to date");
