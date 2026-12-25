@@ -1,6 +1,6 @@
 name: tuneget
 base: core24
-version: "1.7.4"
+version: "1.7.5"
 summary: Download YouTube & Spotify — preview, pick quality, done
 description: |
   Tuneget+ downloads YouTube videos and playlists and Spotify playlists
@@ -12,7 +12,12 @@ description: |
 
   Queue with pause/resume/cancel/retry, SponsorBlock, subtitle picker,
   chapters, trim, filename templates, proxy, search, subscriptions,
-  library and a built-in self test. Dark and light themes.
+  library and a built-in self test. Six themes plus a custom accent
+  color, tabbed Settings (Appearance, Dependencies, Health,
+  Advanced) and dependency update notifications with a configurable
+  check interval (daily by default). Inside Snap, checks run on
+  launch and while the window is open; outside Snap a system timer
+  also checks while Tuneget is closed.
 
   Terminal: just paste a link - `tuneget.tg <url>` downloads with friendly
   defaults, `tuneget.tg` alone opens the keyboard dashboard, `tuneget.tg

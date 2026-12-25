@@ -139,7 +139,8 @@ FFMPEG_LATEST_API = ("https://api.github.com/repos/yt-dlp/FFmpeg-Builds/"
                      "releases/latest")
 YT_DLP_PYPI_API = "https://pypi.org/pypi/yt-dlp/json"
 YT_DLP_SOURCE_NAME = "PyPI (yt-dlp)"
-CHECK_INTERVAL = 24 * 3600  # auto-update check at most once a day
+CHECK_INTERVAL = 24 * 3600  # default: check once a day (configurable)
+CHECK_INTERVAL_CHOICES_HOURS = (1, 6, 12, 24, 72, 168, 0)  # 0 = off
 # FFmpeg-Builds publishes an autobuild every day; re-downloading ~65 MB
 # daily would be wasteful, so the managed ffmpeg auto-updates at most
 # monthly (manual `tg deps update` always applies the newest build).
@@ -158,7 +159,7 @@ UNKNOWN_VERSION = "unknown"  # runs fine, version string unparseable
 STATE = {"state": "idle", "what": "", "pct": 0, "message": "", "error": "",
          "background": False, "size": None, "updated_at": None}
 _lock = threading.Lock()
-_op_lock = threading.Lock()  # one install/update operation at a time
+_op_lock = threading.RLock()  # one install/update at a time (re-entrant: install_all nests)
 _probe_cache = {}  # (path, name, mtime, size) -> version string or None
 
 
@@ -1116,7 +1117,9 @@ def install_all(opener=None, busy=None, background=False,
                 os.path.isdir(managed_lib_site("spotdl")):
             result["spotdl"] = install_spotdl(opener=opener,
                                               background=background)
-        _update_state(consent=True, declined_at=None)
+        _update_state(consent=True, declined_at=None,
+                      last_update_summary={"available": [],
+                                           "updated": []})
         if STATE["state"] not in ("ready", "error"):
             _set_state("done", "", 100,
                        "Dependencies ready — existing copies reused, "
@@ -1138,6 +1141,41 @@ def decline(what="ffmpeg"):
 
 def set_auto_update(enabled):
     _update_state(auto_update=bool(enabled))
+
+
+def check_interval_hours(state=None):
+    st = load_state() if state is None else state
+    try:
+        hours = int(st.get("check_interval_hours", 24))
+    except (TypeError, ValueError):
+        hours = 24
+    return hours if hours in CHECK_INTERVAL_CHOICES_HOURS else 24
+
+
+def check_interval_seconds(state=None):
+    return check_interval_hours(state) * 3600
+
+
+def set_update_settings(auto_update=None, check_interval_hours_value=None,
+                        notify_updates=None, background_checker=None):
+    """Persist dependency update preferences (Settings > Dependencies)."""
+    kw = {}
+    if auto_update is not None:
+        kw["auto_update"] = bool(auto_update)
+    if check_interval_hours_value is not None:
+        hours = int(check_interval_hours_value)
+        if hours not in CHECK_INTERVAL_CHOICES_HOURS:
+            raise DepsError("Check interval must be one of: %s hours"
+                            % ", ".join(str(h) for h in
+                                        CHECK_INTERVAL_CHOICES_HOURS))
+        kw["check_interval_hours"] = hours
+    if notify_updates is not None:
+        kw["notify_updates"] = bool(notify_updates)
+    if background_checker is not None:
+        kw["background_checker"] = bool(background_checker)
+    if kw:
+        _update_state(**kw)
+    return load_state()
 
 
 def set_custom_ffmpeg(path):
@@ -1372,7 +1410,8 @@ def maybe_auto_update_async(busy=None):
         return t
     if not st.get("consent") or st.get("auto_update") is False:
         return None
-    if time.time() - (st.get("last_check") or 0) < CHECK_INTERVAL:
+    interval = check_interval_seconds(st)
+    if not interval or time.time() - (st.get("last_check") or 0) < interval:
         return None
 
     def work():
@@ -1414,6 +1453,9 @@ def status(bundled_yt_dlp=None, spotdl_version=None):
         "consent": bool(st.get("consent")),
         "declined": bool(st.get("declined_at")),
         "auto_update": st.get("auto_update") is not False,
+        "check_interval_hours": check_interval_hours(st),
+        "notify_updates": st.get("notify_updates") is not False,
+        "background_checker": st.get("background_checker") is not False,
         "last_check": st.get("last_check"),
         "last_check_result": st.get("last_check_result"),
         "install_state": dict(STATE),
@@ -1777,7 +1819,7 @@ def _system_package_dirs():
     return _system_yt_dlp_package_dirs()
 
 
-def _probe_lib(python, site_dir, dist):
+def _probe_lib(python, site_dir, dist, force=False):
     """Actually import <dist> under <python> (from <site_dir> if given);
     return its version or None. Cached by path+mtime."""
     if not python:
@@ -1789,7 +1831,7 @@ def _probe_lib(python, site_dir, dist):
         key = (python, site_dir, dist, st.st_mtime, st.st_size)
     except OSError:
         key = (python, site_dir, dist, None, None)
-    if key in _lib_probe_cache:
+    if not force and key in _lib_probe_cache:
         return _lib_probe_cache[key]
     code = ("import sys;"
             + ("sys.path.insert(0,%r);" % site_dir if site_dir else "")
@@ -1939,7 +1981,8 @@ def resolve_rich():
     cands = []
     site = managed_lib_site("rich")
     version = _dist_version(site, "rich")
-    if version and os.path.isdir(os.path.join(site, "rich")):
+    if version and os.path.isdir(os.path.join(site, "rich")) and \
+            _probe_lib(sys.executable, site, "rich") == version:
         cands.append({"version": version, "source": "managed",
                       "path": site, "site_packages": site,
                       "working": True})
@@ -2016,20 +2059,40 @@ def _pip_command(python, opener=None, background=False):
 
 
 def _pypi_file_digest(dist, version, filename, opener=None):
-    with _open(PYPI_API % (dist, version), opener) as r:
-        data = json.loads(r.read().decode("utf-8"))
+    last = None
+    for attempt in range(3):
+        try:
+            with _open(PYPI_API % (dist, version), opener) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            break
+        except Exception as e:  # one flaky request must not fail the install
+            last = e
+            if attempt < 2:
+                time.sleep(1 + attempt)
+    else:
+        raise DepsError("Could not reach PyPI to verify %s: %s"
+                        % (filename, last))
     for f in data.get("urls", []):
         if f["filename"] == filename:
             return f["digests"]["sha256"], f["size"]
     return None, None
 
 
-def _verify_wheels(wheel_dir, opener=None):
+def _pip_error(output):
+    """The useful lines of a pip failure, not just its tail."""
+    lines = [ln.strip() for ln in (output or "").splitlines() if ln.strip()]
+    picked = [ln for ln in lines if any(k in ln for k in
+              ("ERROR", "error:", "Failed", "Could not", "No matching",
+               "requires", "Connection", "timed out", "403", "404"))]
+    text = "\n".join(picked[-6:] or lines[-6:])
+    return text[:900] or "pip failed with no output"
+
+
+def _verify_wheels(wheel_dir, opener=None, progress=None):
     """Verify EVERY downloaded wheel against PyPI's published SHA-256."""
     verified = []
-    for fname in sorted(os.listdir(wheel_dir)):
-        if not fname.endswith(".whl"):
-            continue
+    names = [f for f in sorted(os.listdir(wheel_dir)) if f.endswith(".whl")]
+    for i, fname in enumerate(names):
         parts = fname[:-4].split("-")
         dist, version = parts[0], parts[1]
         digest, _size = _pypi_file_digest(dist, version, fname,
@@ -2045,6 +2108,8 @@ def _verify_wheels(wheel_dir, opener=None):
             raise DepsError("Checksum mismatch for %s -- discarded, "
                             "nothing was installed." % fname)
         verified.append(fname)
+        if progress:
+            progress(i + 1, len(names))
     if not verified:
         raise DepsError("No wheels were downloaded.")
     return verified
@@ -2108,10 +2173,20 @@ def install_python_lib(name, version, opener=None, background=False,
     install offline from those verified wheels into staging -> prune ->
     import health test in a subprocess -> atomic swap, previous tree
     kept for rollback. On any failure the working copy is untouched."""
+    # Serialize with every other install/update: two threads staging
+    # into the same folder corrupted each other (spotdl + rich at once).
+    with _op_lock:
+        return _install_python_lib_locked(name, version, opener,
+                                          background, size_hint)
+
+
+def _install_python_lib_locked(name, version, opener, background,
+                               size_hint):
     py = _ensure_python(opener=opener, background=background)
     python = py["path"]
     root = os.path.join(deps_root(), name)
-    staging = os.path.join(root, ".staging-%d" % os.getpid())
+    staging = os.path.join(root, ".staging-%d-%d" % (os.getpid(),
+                                                     threading.get_ident()))
     wheels = os.path.join(staging, "wheels")
     site = os.path.join(staging, "site-packages")
     shutil.rmtree(staging, ignore_errors=True)
@@ -2125,18 +2200,39 @@ def install_python_lib(name, version, opener=None, background=False,
         pip = _pip_command(python, opener=opener, background=background)
         env = dict(os.environ, PIP_DISABLE_PIP_VERSION_CHECK="1",
                    PYTHONNOUSERSITE="1")
-        r = subprocess.run(
-            pip + ["download", "--only-binary=:all:", "--no-cache-dir",
-                   "--index-url", "https://pypi.org/simple",
-                   "--dest", wheels, "%s==%s" % (name, version)],
-            capture_output=True, text=True, timeout=900, env=env)
+        # pip's vendored certifi ignores SSL_CERT_FILE; honour a
+        # system/corporate CA bundle so installs work behind a proxy.
+        if env.get("SSL_CERT_FILE") and \
+                os.path.isfile(env["SSL_CERT_FILE"]):
+            env.setdefault("PIP_CERT", env["SSL_CERT_FILE"])
+        r = None
+        for attempt in range(2):  # one retry: a dropped connection is common
+            shutil.rmtree(wheels, ignore_errors=True)
+            os.makedirs(wheels, exist_ok=True)
+            r = subprocess.run(
+                pip + ["download", "--only-binary=:all:", "--no-cache-dir",
+                       "--retries", "5", "--timeout", "60",
+                       "--index-url", "https://pypi.org/simple",
+                       "--dest", wheels, "%s==%s" % (name, version)],
+                capture_output=True, text=True, timeout=900, env=env)
+            if r.returncode == 0:
+                break
+            if attempt == 0:
+                _set_state("downloading", name, 5,
+                           "Download interrupted — retrying %s once…"
+                           % name, background=background)
         if r.returncode != 0:
             raise DepsError("pip download failed: %s"
-                            % (r.stderr or r.stdout or "")[-400:])
+                            % _pip_error(r.stderr or r.stdout))
         _set_state("installing", name, 60,
                    "Verifying %s wheels (SHA-256)…" % name,
                    background=background)
-        verified = _verify_wheels(wheels, opener=opener)
+        verified = _verify_wheels(
+            wheels, opener=opener,
+            progress=lambda i, n: _set_state(
+                "installing", name, 60 + int(25 * i / max(n, 1)),
+                "Verifying %s wheels (SHA-256) %d/%d…" % (name, i, n),
+                background=background))
         keep = [os.path.join(wheels, f) for f in verified
                 if _norm_dist(f.split("-")[0]) not in _DROP_WHEELS]
         r = subprocess.run(
@@ -2145,14 +2241,14 @@ def install_python_lib(name, version, opener=None, background=False,
             capture_output=True, text=True, timeout=900, env=env)
         if r.returncode != 0:
             raise DepsError("pip install failed: %s"
-                            % (r.stderr or r.stdout or "")[-400:])
+                            % _pip_error(r.stderr or r.stdout))
         shutil.rmtree(wheels, ignore_errors=True)
         if name == "spotdl":
             _prune_site(site)
         _set_state("installing", name, 90,
                    "Testing %s %s…" % (name, version),
                    background=background)
-        got = _probe_lib(python, site, name)
+        got = _probe_lib(python, site, name, force=True)
         if got != version:
             raise DepsError(
                 "Downloaded %s failed its import test (%s); keeping the "
@@ -2172,7 +2268,7 @@ def install_python_lib(name, version, opener=None, background=False,
             os.replace(current, previous)
         try:
             os.replace(holder, current)
-            if _probe_lib(python, managed_lib_site(name), name) != version:
+            if _probe_lib(python, managed_lib_site(name), name, force=True) != version:
                 raise DepsError("Installed %s failed its run check."
                                 % name)
         except Exception:
@@ -2182,6 +2278,14 @@ def install_python_lib(name, version, opener=None, background=False,
             raise
     except Exception as e:
         _set_state("error", name, 0, "", str(e), background=background)
+        try:
+            os.makedirs(deps_root(), exist_ok=True)
+            with open(os.path.join(deps_root(), "install.log"), "a",
+                      encoding="utf-8") as f:
+                f.write("%s %s %s FAILED: %s\n" % (
+                    time.strftime("%Y-%m-%d %H:%M:%S"), name, version, e))
+        except Exception:
+            pass
         raise DepsError(str(e)) if not isinstance(e, DepsError) else e
     finally:
         shutil.rmtree(staging, ignore_errors=True)

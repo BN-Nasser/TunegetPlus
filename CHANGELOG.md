@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.7.5 — 2026-12-25 (themes, tabbed Settings, update notifications)
+- Appearance: six premium themes (Graphite, Paper, Midnight, Forest,
+  Plum, Sand) plus a custom accent color (swatches or any color) and
+  corner style. Choosing a theme/accent recolors every surface —
+  sidebar, cards, queue, dialogs — and is remembered.
+- Settings now has tabs: Appearance, Dependencies, Health & self
+  test, Advanced. The sidebar no longer duplicates the Engine status
+  (one compact status line that opens Dependencies), has no empty
+  void (the queue panel stretches and lists active downloads), and
+  long labels/paths ellipsize instead of overflowing the sidebar or
+  the top strip at narrow widths.
+- Dependency update notifications: configurable check interval
+  (hourly to weekly, daily by default, or off), an in-app banner and
+  sidebar badge, and a desktop notification whose click opens
+  Settings > Dependencies (and starts the update). Outside Snap a
+  systemd user timer / LaunchAgent / Task Scheduler task checks even
+  when Tuneget is closed (`tg deps check-notify`,
+  `--check-interval-hours`, `--notify/--no-notify`,
+  `--background/--no-background`). Inside strict Snap no user-session
+  background service can be registered from the sandbox, so checks
+  run on launch and while the window is open — Settings says so
+  plainly.
+- spotdl/rich install hardening: installs are serialized (two at once
+  could corrupt each other's staging folder), staging folders are
+  unique per thread, pip downloads retry once with pip-level retries,
+  wheel verification retries flaky PyPI requests and reports
+  progress, import checks bypass stale probe caches, a managed rich
+  must actually import to count as installed, failures show the real
+  pip error lines and are logged to `deps/install.log`. A system /
+  corporate CA bundle (`SSL_CERT_FILE`) is honoured by pip and by the
+  spotdl worker, whose bundled certifi otherwise fails behind a proxy
+  with a private CA.
+- Cookie-fallback retry (once without cookies) verified included.
+  Icon (graphite/amber), external heavy libraries, own desktop
+  window, blank-window fix (network-status plug, dummy GIO proxy
+  resolver, no_proxy) and icon-launch fix (Exec=tuneget) unchanged.
+
 ## 1.7.4 — 2026-12-25 (dense premium layout, no empty voids)
 - The window now fills itself at any size: content widens from a narrow
   1060px column to the full width (max 1480px), the Queue stretches to

@@ -7,23 +7,36 @@
 <style>
 /* Tuneget design system — "studio desk": warm graphite, paper, one amber signal.
    Solid colours only. No gradients, no glass, no glyph icons. */
-:root{
-  --bg:#131417; --panel:#1a1c20; --panel2:#202329; --inset:#101114;
-  --line:#2b2e35; --line2:#3a3e47;
-  --tx:#f2f0ea; --mut:#a3a099; --faint:#6f6c66;
-  --acc:#e8a33d; --acc-tx:#1a1206; --acc-soft:#2e2413;
-  --ok:#7fb069; --err:#e0655a; --warn:#e8a33d; --sp:#57ab7a;
+/* Themes: every surface reads these variables, so a theme/accent
+   change recolors the whole window. --acc-soft derives from --acc. */
+:root{--acc-soft:color-mix(in srgb,var(--acc) 17%,var(--panel));
   --r:10px; --r-sm:7px;
   --font:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;
-  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
-}
-[data-theme=light]{
-  --bg:#f4f1ea; --panel:#fffdf8; --panel2:#efe9dd; --inset:#faf7f0;
-  --line:#ddd5c4; --line2:#c9bfa8;
-  --tx:#211d16; --mut:#6d6656; --faint:#9a927e;
-  --acc:#b97a1a; --acc-tx:#fff8ec; --acc-soft:#f3e5cb;
-  --ok:#4d7c3a; --err:#b23c31; --sp:#2e7d4f;
-}
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;color-scheme:dark}
+[data-theme=graphite],[data-theme=dark]{
+  --bg:#131417;--panel:#1a1c20;--panel2:#202329;--inset:#101114;
+  --line:#2b2e35;--line2:#3a3e47;--tx:#f2f0ea;--mut:#a3a099;--faint:#6f6c66;
+  --acc:#e8a33d;--acc-tx:#1a1206;--ok:#7fb069;--err:#e0655a;--warn:#e8a33d;--sp:#57ab7a}
+[data-theme=paper],[data-theme=light]{
+  --bg:#f4f1ea;--panel:#fffdf8;--panel2:#efe9dd;--inset:#faf7f0;
+  --line:#ddd5c4;--line2:#c9bfa8;--tx:#211d16;--mut:#6d6656;--faint:#9a927e;
+  --acc:#b97a1a;--acc-tx:#fff8ec;--ok:#4d7c3a;--err:#b23c31;--warn:#b97a1a;--sp:#2e7d4f;color-scheme:light}
+[data-theme=midnight]{
+  --bg:#0d1220;--panel:#141b2e;--panel2:#1a2338;--inset:#0a0f1a;
+  --line:#26314d;--line2:#35466b;--tx:#eef2fb;--mut:#9aa7c2;--faint:#68779a;
+  --acc:#5aa9e6;--acc-tx:#08131f;--ok:#6fbf8a;--err:#e07a6a;--warn:#e8b44a;--sp:#57ab7a}
+[data-theme=forest]{
+  --bg:#101612;--panel:#17201a;--panel2:#1e2a21;--inset:#0c110d;
+  --line:#2a3a2e;--line2:#3c5241;--tx:#eef3ec;--mut:#a2b3a4;--faint:#718574;
+  --acc:#7fb069;--acc-tx:#0e1a0c;--ok:#9ccb86;--err:#e07a6a;--warn:#e8b44a;--sp:#57ab7a}
+[data-theme=plum]{
+  --bg:#171219;--panel:#201826;--panel2:#291f31;--inset:#120d16;
+  --line:#382a44;--line2:#4d3a5e;--tx:#f5eef8;--mut:#b3a3c0;--faint:#847191;
+  --acc:#c792ea;--acc-tx:#1d0f2b;--ok:#7fb069;--err:#e07a8a;--warn:#e8b44a;--sp:#57ab7a}
+[data-theme=sand]{
+  --bg:#efe6d8;--panel:#fbf6ec;--panel2:#f0e4cf;--inset:#f7efe0;
+  --line:#ddcdaa;--line2:#c6ae82;--tx:#2a2114;--mut:#74644a;--faint:#a08c68;
+  --acc:#c05f2e;--acc-tx:#fff6ec;--ok:#4d7c3a;--err:#b23c31;--warn:#b97a1a;--sp:#2e7d4f;color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--tx);font:14.5px/1.55 var(--font);height:100vh;overflow:hidden}
@@ -102,7 +115,6 @@ body.drag .dropnote{display:grid}
 .seg button{padding:6px 16px;border-radius:5px;color:var(--mut);font-weight:600}
 .seg button.on{background:var(--panel2);color:var(--tx);box-shadow:inset 0 0 0 1px var(--line2)}
 select{padding:8px 10px;background:var(--inset);color:var(--tx);border:1px solid var(--line);border-radius:var(--r-sm)}
-:root{color-scheme:dark}[data-theme=light]{color-scheme:light}
 .chk{display:inline-flex;gap:7px;align-items:center;color:var(--mut);font-size:13.5px;cursor:pointer}
 .chk input{accent-color:var(--acc);width:15px;height:15px;padding:0}
 details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
@@ -236,6 +248,84 @@ table.fmt tr:hover td{background:var(--panel2)}
   .pvhead{flex-direction:column}.pvhead img.th{width:100%}
   .prow img.th{width:88px}.lrow img.th{width:96px}
 }
+
+/* 1.7.5: no sidebar voids, no duplicated Engine box, no overflow */
+.shell>*{min-width:0} main{min-width:0}
+.rail{gap:10px;overflow-x:hidden}
+.rail .foot{margin-top:0}
+.navitem{min-width:0}.navitem .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.railstatus{display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+ border:1px solid var(--line);border-radius:var(--r);background:var(--panel);
+ padding:10px 12px;color:var(--mut);font-size:13px;min-width:0}
+.railstatus:hover{border-color:var(--line2);color:var(--tx)}
+.railstatus .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.railstatus.warn .dot{background:var(--warn)}
+.railstatus b{color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.railstatus .upd{margin-left:auto;background:var(--acc);color:var(--acc-tx);
+ font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;flex:none}
+.railbox{margin-top:0;min-width:0}
+.railbox.queue{flex:1 1 auto;min-height:130px;display:flex;flex-direction:column}
+.qstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.qstats div{background:var(--inset);border:1px solid var(--line);border-radius:var(--r-sm);
+ padding:6px 4px;text-align:center;min-width:0}
+.qstats b{display:block;font-size:15px;color:var(--tx)}
+.qstats span{font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.4px}
+#rail-jobs{flex:1 1 auto;min-height:0;overflow-y:auto}
+#rail-jobs .rj{display:flex;gap:7px;align-items:center;padding:4px 0;color:var(--mut);font-size:12.5px;min-width:0}
+#rail-jobs .rj span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rail-jobs .rj b{margin-left:auto;color:var(--acc);flex:none}
+#rail-jobs .none{color:var(--faint);font-size:12.5px;line-height:1.6}
+.railrow{min-width:0}.railrow .rl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.railrow b{max-width:46%;overflow:hidden;text-overflow:ellipsis}
+.row>*{min-width:0} input,select,textarea{max-width:100%}
+.btn{max-width:100%} .pills{max-width:100%}
+.deprow{flex-wrap:wrap}.deprow .grow{min-width:min(260px,100%)}
+.pvhead>*{min-width:0}.tblwrap{overflow-x:auto;max-width:100%}
+.updatebanner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+ border:1px solid var(--acc);background:var(--acc-soft);border-radius:var(--r);
+ padding:12px 16px;margin-bottom:14px}
+.updatebanner b{color:var(--tx)} .updatebanner span{color:var(--mut)}
+.settabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:thin}
+.settabs button{flex:none;padding:8px 16px;border-radius:99px;border:1px solid var(--line);
+ color:var(--mut);font-weight:650;background:var(--panel)}
+.settabs button:hover{color:var(--tx);border-color:var(--line2)}
+.settabs button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-tx)}
+.themegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:12px}
+.themecard{border:1px solid var(--line);border-radius:var(--r);padding:12px;text-align:left;
+ background:var(--panel);min-width:0}
+.themecard:hover{border-color:var(--line2)}
+.themecard.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.themecard .prev{height:52px;border-radius:var(--r-sm);border:1px solid var(--line);
+ display:flex;align-items:flex-end;gap:5px;padding:7px;margin-bottom:9px}
+.themecard .prev i{width:16px;height:16px;border-radius:50%;display:block;border:1px solid #0003}
+.themecard b{display:block;color:var(--tx)}
+.themecard small{color:var(--mut)}
+.swatches{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.swatch{width:34px;height:34px;border-radius:50%;border:2px solid var(--line2);flex:none;padding:0}
+.swatch.on{border-color:var(--tx);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--acc)}
+input[type=color]{width:44px;height:34px;padding:2px;cursor:pointer}
+.setrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid var(--line)}
+.setrow:last-child{border-bottom:0}
+.setrow .grow{flex:1;min-width:min(240px,100%)}
+.setrow b{display:block}.setrow small{color:var(--mut);display:block}
+@media(max-width:1150px){.shell{grid-template-columns:206px minmax(0,1fr)}
+ .railbox.shortcuts{display:none}}
+@media(max-width:900px){.shell{grid-template-columns:186px minmax(0,1fr)}
+ .brand small{display:none}.navitem{font-size:13.5px;padding:8px}
+ main{padding:18px 16px 20px}}
+@media(max-width:820px){
+ .rail{overflow-x:auto;overflow-y:hidden;gap:8px}
+ #nav{display:flex;gap:4px;min-width:0;overflow-x:auto}
+ .railstatus,.railbox.queue,.railbox.shortcuts{display:none}
+ .rail .foot{border-top:0;padding:0;margin-left:auto;flex:none}
+ .brand{flex:none}.brand b{font-size:15px}
+}
+
+.libgrid>*{min-width:0}.lrow{min-width:0}.lrow .t{overflow:hidden}
+.lrow .t small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.libgrid .row{flex-wrap:wrap}.libgrid select{max-width:100%}
+.setfill{flex:1 1 auto;align-items:stretch}
+.previewcard{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:12px}
 </style>
 </head>
 <body>
@@ -243,16 +333,15 @@ table.fmt tr:hover td{background:var(--panel2)}
   <aside class="rail">
     <div class="brand"><img src="/icon.svg" alt=""><div><b>__APP__</b><small id="ver"></small></div></div>
     <nav id="nav" aria-label="Sections"></nav>
-    <div class="railbox" id="rail-engine"><h3>Engine</h3><div id="rail-deps"></div>
-      <button class="btn small" onclick="go('settings')">Settings &amp; health</button></div>
-    <div class="railbox"><h3>Queue</h3><div id="rail-q"></div></div>
-    <div class="railbox"><h3>Shortcuts</h3>
+    <button class="railstatus" id="rail-status" onclick="go('settings','dependencies')"></button>
+    <div class="railbox queue"><h3>Queue</h3><div id="rail-q"></div><div id="rail-jobs"></div></div>
+    <div class="railbox shortcuts"><h3>Shortcuts</h3>
       <p><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>4</kbd> switch tab<br>
       <kbd>Ctrl</kbd>+<kbd>Enter</kbd> preview links<br>
       Drag links or a .txt list anywhere</p></div>
     <div class="foot">
       <button id="updb" style="display:none"></button>
-      <button onclick="theme()" id="themebtn"></button>
+      <button onclick="go('settings','appearance')" id="themebtn"></button>
       <div id="ffmpeg-note" style="padding:6px 0"></div>
     </div>
   </aside>
@@ -294,26 +383,76 @@ const fmtB=b=>!b?'':b>1073741824?(b/1073741824).toFixed(2)+' GB':b>1048576?(b/10
 const fmtS=b=>b>1048576?(b/1048576).toFixed(1)+' MB/s':b>1024?(b/1024).toFixed(0)+' KB/s':'';
 let toastT=null;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),3400)}
-function theme(){const t=document.documentElement.dataset.theme=='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('th',t);themeBtn()}
-function themeBtn(){const d=document.documentElement.dataset.theme=='dark';$('themebtn').innerHTML=ic(d?'sun':'moon')+(d?'Light theme':'Dark theme')}
-function nav(activeCount){$('nav').innerHTML=TABS.map(([k,l,i])=>`<button class="navitem ${cur==k?'on':''}" onclick="go('${k}')" aria-current="${cur==k}">${ic(i)}${l}${k=='download'&&activeCount?`<span class="badge">${activeCount}</span>`:''}</button>`).join('')}
-function go(t){cur=t;render()}
+const THEMES=[['graphite','Graphite','Warm dark, amber signal','#131417','#1a1c20','#e8a33d'],
+ ['paper','Paper','Warm light, amber signal','#f4f1ea','#fffdf8','#b97a1a'],
+ ['midnight','Midnight','Deep blue, sky signal','#0d1220','#141b2e','#5aa9e6'],
+ ['forest','Forest','Pine dark, leaf signal','#101612','#17201a','#7fb069'],
+ ['plum','Plum','Violet dark, lilac signal','#171219','#201826','#c792ea'],
+ ['sand','Sand','Sunlit light, clay signal','#efe6d8','#fbf6ec','#c05f2e']];
+const ACCENTS=[['Amber','#e8a33d'],['Teal','#2ea8a0'],['Sky','#5aa9e6'],
+ ['Violet','#9a7fe0'],['Rose','#e0658a'],['Leaf','#7fb069'],['Clay','#c05f2e']];
+let setTab=localStorage.getItem('tg_settab')||'appearance';
+function normTheme(t){return {dark:'graphite',light:'paper'}[t]||t||'graphite'}
+function applyTheme(t){t=normTheme(t);if(!THEMES.some(x=>x[0]==t))t='graphite';
+ document.documentElement.dataset.theme=t;localStorage.setItem('tg_theme',t);
+ localStorage.setItem('th',t);themeBtn()}
+function applyAccent(hex){
+ const el=document.documentElement;
+ if(!hex){el.style.removeProperty('--acc');el.style.removeProperty('--acc-tx');
+  localStorage.removeItem('tg_accent');return}
+ el.style.setProperty('--acc',hex);
+ const n=parseInt(hex.slice(1),16),lum=(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255;
+ el.style.setProperty('--acc-tx',lum>0.55?'#171207':'#fff8ec');
+ localStorage.setItem('tg_accent',hex)}
+function applyRadius(r){const m={sharp:['4px','3px'],soft:['10px','7px'],round:['16px','11px']}[r]||['10px','7px'];
+ document.documentElement.style.setProperty('--r',m[0]);
+ document.documentElement.style.setProperty('--r-sm',m[1]);
+ localStorage.setItem('tg_radius',r)}
+function themeBtn(){const b=$('themebtn');if(!b)return;
+ const t=THEMES.find(x=>x[0]==normTheme(document.documentElement.dataset.theme));
+ b.innerHTML=ic('settings')+'Appearance · '+(t?t[1]:'Graphite')}
+function nav(activeCount){$('nav').innerHTML=TABS.map(([k,l,i])=>`<button class="navitem ${cur==k?'on':''}" onclick="go('${k}')" aria-current="${cur==k}">${ic(i)}<span class="lbl">${l}</span>${k=='download'&&activeCount?`<span class="badge">${activeCount}</span>`:''}</button>`).join('')}
+function go(t,sub){cur=t;if(t=='settings'&&sub){setTab=sub;localStorage.setItem('tg_settab',sub)}render()}
+function depsUpdates(d){
+ const r=(d&&d.last_check_result)||null,sum=(d&&d.update_summary)||{};
+ if(r)return ['ffmpeg','yt_dlp','spotdl','rich']
+  .filter(k=>r[k]&&r[k].update_available).map(k=>k.replace('_','-'));
+ return sum.available||[];
+}
 function railStatus(){
- const d=cfg.deps||{},el=$('rail-deps');if(!el)return;
- const row=(label,ok,val,opt)=>`<div class="railrow"><span class="dot ${ok?'y':opt?'o':''}"></span>${label}<b>${esc(val||(ok?'ready':'missing'))}</b></div>`;
- el.innerHTML=row('ffmpeg',d.ffmpeg&&d.ffmpeg.found,d.ffmpeg&&d.ffmpeg.version)
-  +row('yt-dlp',d.yt_dlp&&d.yt_dlp.found,d.yt_dlp&&d.yt_dlp.effective_version)
-  +row('spotdl',d.spotdl&&d.spotdl.found,d.spotdl&&d.spotdl.version,true)
-  +(cfg.outdir?`<div class="railrow" style="margin-top:6px"><span class="dot o"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(cfg.outdir)}">${esc(cfg.outdir)}</span></div>`:'');
+ const d=DEPS||cfg.deps||{},el=$('rail-status');if(!el)return;
+ const missing=[];
+ if(d.ffmpeg&&!d.ffmpeg.found)missing.push('ffmpeg');
+ if(d.yt_dlp&&!d.yt_dlp.found)missing.push('yt-dlp');
+ const up=depsUpdates(d);
+ el.className='railstatus'+(missing.length||up.length?' warn':'');
+ el.innerHTML=`<span class="dot"></span><b>${missing.length?('Missing: '+missing.join(', '))
+   :up.length?'Update ready':'Engine ready'}</b>`
+  +(up.length?`<span class="upd">${up.length} update${up.length>1?'s':''}</span>`:'');
+ el.title=missing.length?'Open Settings > Dependencies to install'
+   :up.length?('Update available: '+up.join(', ')):'ffmpeg and yt-dlp are ready';
+ const bn=$('updbanner');if(bn)bn.outerHTML=updateBannerHTML();
+}
+function updateBannerHTML(){
+ const up=depsUpdates(DEPS||cfg.deps||{});
+ if(!up.length||cur=='settings')return '<div id="updbanner"></div>';
+ return `<div class="updatebanner" id="updbanner"><b>Dependency update available</b>
+  <span>${esc(up.join(', '))} — existing copies keep working until you update.</span>
+  <span class="sp"></span>
+  <button class="btn small" onclick="go('settings','dependencies')">Open Dependencies</button>
+  <button class="btn small primary" onclick="go('settings','dependencies');setTimeout(depsInstall,350)">Update now</button></div>`;
 }
 function railQueue(s){
  const el=$('rail-q');if(!el)return;
- const act=s.filter(j=>['queued','downloading','processing','scheduled','paused'].includes(j.state)).length;
+ const act=s.filter(j=>['queued','downloading','processing','scheduled','paused'].includes(j.state));
  const done=s.filter(j=>j.state=='done').length;
  const bad=s.filter(j=>['error','cancelled'].includes(j.state)).length;
- el.innerHTML=`<div class="railrow"><span class="dot ${act?'y':'o'}"></span>Active<b>${act}</b></div>
-  <div class="railrow"><span class="dot ${done?'y':'o'}"></span>Done<b>${done}</b></div>
-  <div class="railrow"><span class="dot ${bad?'':'o'}"></span>Failed<b>${bad}</b></div>`;
+ el.innerHTML=`<div class="qstats"><div><b>${act.length}</b><span>Active</span></div>
+  <div><b>${done}</b><span>Done</span></div><div><b>${bad}</b><span>Failed</span></div></div>`;
+ const jobs=$('rail-jobs');
+ if(jobs)jobs.innerHTML=act.length?act.slice(0,8).map(j=>
+   `<div class="rj"><span title="${esc(j.title)}">${esc(j.title)}</span><b>${Math.round(j.pct||0)}%</b></div>`).join('')
+  :'<p class="none">Nothing downloading. Paste a link and press Preview — active downloads will show here.</p>';
 }
 
 /* ---------- shared download options ---------- */
@@ -427,7 +566,8 @@ const links=()=>($('urls').value||'').split(/[\s,]+/).filter(Boolean);
 function render(){
  nav(window._active||0);themeBtn();
  const M=$('main');
- if(cur=='download')M.innerHTML=`
+ const banner=updateBannerHTML();
+ if(cur=='download')M.innerHTML=banner+`
   <h1 class="page">Download</h1>
   <p class="sub">Paste a YouTube or Spotify link — video, playlist, album or track. Preview shows exactly what will be fetched, with thumbnails.</p>
   <div class="card">
@@ -454,14 +594,14 @@ function render(){
   <div class="qhead"><h2>Queue</h2><span id="sum"></span><span class="sp"></span>
     <button class="btn small ghost" onclick="post('/api/clear').then(pollNow)">Clear finished</button></div>
   <div id="list"></div></div>`;
- if(cur=='search')M.innerHTML=`
+ if(cur=='search')M.innerHTML=banner+`
   <h1 class="page">Search YouTube</h1><p class="sub">Find a video, then add it with the options below.</p>
   <div class="card fillcard">
    <div class="row" style="margin:0"><input id="sq" style="flex:1" placeholder="Search…" onkeydown="if(event.key=='Enter')search()">
    <button class="btn primary" onclick="search()">${ic('search')} Search</button></div>
    <div id="sr"><div class="empty" style="margin-top:14px"><b>Search YouTube without leaving Tuneget</b>Type a title, channel or topic above — results show thumbnails and durations, and one click queues the download with the options below.</div></div>${optsHTML()}<div class="msg" id="msg"></div>
   </div>`;
- if(cur=='library')M.innerHTML=`
+ if(cur=='library')M.innerHTML=banner+`
   <h1 class="page">Library</h1><p class="sub">Everything Tuneget has downloaded, and the channels you follow.</p>
   <div class="libgrid"><div class="card"><div class="row" style="margin:0"><b>Downloaded</b><span class="sp"></span>
     <button class="btn small ghost" onclick="post('/api/history/clear').then(libLoad)">Clear history</button></div>
@@ -482,30 +622,114 @@ function render(){
     <p class="hint" style="margin:4px 0 12px">Paste a YouTube or Spotify link, search YouTube, or follow a channel above — finished downloads appear here and are never downloaded twice.</p>
     <div class="row" style="margin:0"><button class="btn primary" onclick="go('download')">Download a link</button>
     <button class="btn" onclick="go('search')">Search YouTube</button>
-    <button class="btn" onclick="go('settings')">Settings &amp; health</button></div></div>`;
- if(cur=='settings')M.innerHTML=`
-  <h1 class="page">Settings & health</h1><p class="sub">Engine status, self test, and the fixes for when YouTube asks questions.</p>
-  <div class="setgrid">
-  <div class="card"><div class="row" style="margin:0"><b>Engine</b><span class="sp"></span>
-    <button class="btn small ghost" onclick="render()">Refresh</button></div>
-    <div class="pills" id="hp" style="margin-top:14px"></div>
-    <p class="hint">ffmpeg is needed for mp3 conversion, merging best video+audio, chapters and embedded subtitles. It is <b>not bundled</b> with Tuneget, so the program stays small.</p></div>
-  <div class="card"><div class="row" style="margin:0"><b>Self test</b><span class="sp"></span>
-    <button class="btn primary" id="stb" onclick="stRun()">Run self test</button></div>
-    <p class="hint">Real tiny downloads: a video, a 2-item playlist, an mp3, a subtitle, chapters and a Spotify track.</p>
-    <div id="str"></div></div>
-  <div class="card span2"><div class="row" style="margin:0"><b>Dependencies</b><span class="sp"></span>
-    <label class="chk"><input type="checkbox" id="depsauto" onchange="depsAuto(this)"> Update automatically</label></div>
+    <button class="btn" onclick="go('settings','dependencies')">Settings &amp; health</button></div></div>`;
+ if(cur=='settings')M.innerHTML=banner+settingsHTML();
+ syncBr();
+ if(cur=='library'){libLoad();subsLoad()}
+ if(cur=='settings'){if(setTab=='health'){health();stPoll()}if(setTab=='dependencies')depsLoad()}
+ if(cur=='download')pollNow();
+}
+
+
+/* ---------- settings tabs ---------- */
+const SETTABS=[['appearance','Appearance'],['dependencies','Dependencies'],
+ ['health','Health & self test'],['advanced','Advanced']];
+function settingsHTML(){
+ const tabs=`<div class="settabs" role="tablist" aria-label="Settings sections">
+  ${SETTABS.map(([k,l])=>`<button role="tab" aria-selected="${setTab==k}"
+   class="${setTab==k?'on':''}" onclick="go('settings','${k}')">${l}</button>`).join('')}</div>`;
+ let body='';
+ if(setTab=='appearance'){
+  const curT=normTheme(document.documentElement.dataset.theme);
+  const curA=(localStorage.getItem('tg_accent')||'').toLowerCase();
+  const curR=localStorage.getItem('tg_radius')||'soft';
+  body=`<div class="card"><b>Theme</b>
+   <p class="hint" style="margin:4px 0 14px">Choosing a theme recolors every surface — sidebar, cards, queue, dialogs. Saved on this computer.</p>
+   <div class="themegrid">${THEMES.map(([k,l,d,bg,pn,ac])=>`
+    <button class="themecard ${curT==k?'on':''}" onclick="applyTheme('${k}');render()" aria-pressed="${curT==k}">
+     <span class="prev" style="background:${bg}"><i style="background:${pn}"></i><i style="background:${ac}"></i></span>
+     <b>${l}</b><small>${d}</small></button>`).join('')}</div></div>
+  <div class="card"><b>Accent color</b>
+   <p class="hint" style="margin:4px 0 14px">Buttons, highlights, progress bars and the active tab follow the accent. Pick a swatch or any color.</p>
+   <div class="swatches">${ACCENTS.map(([l,c])=>`
+    <button class="swatch ${curA==c?'on':''}" style="background:${c}" title="${l}"
+     aria-label="Accent ${l}" onclick="applyAccent('${c}');render()"></button>`).join('')}
+    <input type="color" value="${curA||'#e8a33d'}" aria-label="Custom accent color"
+     onchange="applyAccent(this.value);render()">
+    <button class="btn small ghost" onclick="applyAccent('');render()">Theme default</button></div></div>
+  <div class="card"><b>Design</b>
+   <div class="setrow"><div class="grow"><b>Corner style</b><small>How rounded cards and buttons feel.</small></div>
+    <div class="seg">${[['sharp','Sharp'],['soft','Soft'],['round','Round']].map(([k,l])=>
+     `<button class="${curR==k?'on':''}" onclick="applyRadius('${k}');render()">${l}</button>`).join('')}</div></div>
+   <div class="setrow"><div class="grow"><b>Notify when a download finishes</b>
+     <small>Desktop notification from this window.</small></div>
+    <label class="chk"><input type="checkbox" ${localStorage.getItem('notify')=='1'?'checked':''}
+     onchange="notifyPref(this)"> On</label></div></div>
+  <div class="card previewcard"><b>Preview</b>
+   <div class="row" style="margin:0"><button class="btn primary">Download</button>
+    <button class="btn">Preview</button><span class="pill y"><span class="dot"></span>Engine ready</span>
+    <span class="sp"></span><span class="hint" style="margin:0">Every surface follows the theme + accent above.</span></div>
+   <div class="bar" style="margin:0"><i style="width:64%"></i></div></div>`;
+ }
+ if(setTab=='dependencies'){
+  const d=DEPS||cfg.deps||{};
+  const iv=d.check_interval_hours??24;
+  body=`<div class="card"><div class="row" style="margin:0"><b>Dependencies</b><span class="sp"></span>
+    <span class="hint" style="margin:0">Not bundled — installed for your user, existing copies reused outside Snap.</span></div>
     <div id="depsbox"><p class="hint">Checking…</p></div>
     <div class="row mt">
       <button class="btn primary" id="depsinstall" onclick="depsInstall()">Install / update dependencies</button>
-      <button class="btn" onclick="depsCheck()">Check for updates</button>
+      <button class="btn" onclick="depsCheck()">Check for updates now</button>
     </div>
     <div class="row mt"><input id="depspath" style="flex:1;min-width:0" placeholder="…or path to an existing ffmpeg binary">
     <button class="btn" onclick="depsCustom()">Use this ffmpeg</button></div>
     <div class="msg" id="depsmsg"></div></div>
+  <div class="card"><b>Update checks & notifications</b>
+   <div class="setrow"><div class="grow"><b>Update automatically</b>
+     <small>New versions install in the background; a running download is never disturbed.</small></div>
+    <label class="chk"><input type="checkbox" id="depsauto" ${d.auto_update?'checked':''}
+     onchange="depsSetting({auto_update:this.checked})"> On</label></div>
+   <div class="setrow"><div class="grow"><b>Check for updates</b>
+     <small>How often Tuneget asks the sources what is newest. Downloads nothing by itself.</small></div>
+    <select id="depsinterval" onchange="depsSetting({check_interval_hours:+this.value})">
+     ${[[1,'Every hour'],[6,'Every 6 hours'],[12,'Every 12 hours'],[24,'Daily (default)'],
+        [72,'Every 3 days'],[168,'Weekly'],[0,'Off']].map(([v,l])=>
+       `<option value="${v}" ${iv==v?'selected':''}>${l}</option>`).join('')}</select></div>
+   <div class="setrow"><div class="grow"><b>Desktop notification</b>
+     <small>Tell me when a dependency update is ready or installed. Clicking it opens this tab.</small></div>
+    <label class="chk"><input type="checkbox" id="depsnotify" ${d.notify_updates?'checked':''}
+     onchange="depsSetting({notify_updates:this.checked})"> On</label></div>
+   <div class="setrow"><div class="grow"><b>Check even when Tuneget is closed</b>
+     <small id="checker-detail">${esc((d.checker||{}).detail||'A system timer checks in the background.')}</small></div>
+    <label class="chk"><input type="checkbox" id="depsbg" ${d.background_checker?'checked':''}
+     onchange="depsSetting({background_checker:this.checked})"> On</label></div>
+   <p class="hint">Last check: ${d.last_check?new Date(d.last_check*1000).toLocaleString():'never'}
+    ${depsUpdates(d).length?' · <b style="color:var(--acc)">Update available: '+esc(depsUpdates(d).join(', '))+'</b>':''}</p></div>`;
+ }
+ if(setTab=='health'){
+  body=`<div class="setgrid setfill">
+  <div class="card"><div class="row" style="margin:0"><b>Engine</b><span class="sp"></span>
+    <button class="btn small ghost" onclick="render()">Refresh</button></div>
+    <div class="pills" id="hp" style="margin-top:14px"></div>
+    <p class="hint">ffmpeg is needed for mp3 conversion, merging best video+audio, chapters and embedded subtitles. It is <b>not bundled</b> with Tuneget, so the program stays small. Manage copies in Dependencies.</p>
+    <div class="row mt"><button class="btn" onclick="go('settings','dependencies')">Open Dependencies</button></div>
+    <p class="hint" style="margin-top:16px"><b style="color:var(--tx)">What the pills mean</b><br>
+    ffmpeg — merging, mp3, chapters, subtitles · yt-dlp — YouTube engine ·
+    Node runtime — YouTube JavaScript challenges · spotdl — Spotify only ·
+    NVENC / VAAPI — optional GPU encoders, never required.</p></div>
+  <div class="card"><div class="row" style="margin:0"><b>Self test</b><span class="sp"></span>
+    <button class="btn primary" id="stb" onclick="stRun()">Run self test</button></div>
+    <p class="hint">Real tiny downloads: a video, a 2-item playlist, an mp3, a subtitle, chapters and a Spotify track.</p>
+    <div id="str"></div>
+    <p class="hint" style="margin-top:16px"><b style="color:var(--tx)">The six checks</b><br>
+    Single video · 2-item playlist · Audio extract (mp3) · Subtitle ·
+    Chapter embed (offline) · Spotify track. Each one downloads for
+    real into a temporary folder and reports PASS / FAIL with the reason.</p></div></div>`;
+ }
+ if(setTab=='advanced'){
+  body=`<div class="setgrid setfill">
   <div class="card"><b>When YouTube says “confirm you're not a bot”</b>
-    <p class="hint" style="margin:4px 0 12px">Give Tuneget your browser cookies. They stay on this computer and are only sent to YouTube.</p>
+    <p class="hint" style="margin:4px 0 12px">Give Tuneget your browser cookies. They stay on this computer and are only sent to YouTube. If a download fails with cookies, Tuneget retries once without them.</p>
     <div class="row" style="margin:0"><input id="ckb" style="flex:1" placeholder="Browser name: chrome, firefox, edge, brave">
     <button class="btn" onclick="saveSetting('cookies_browser','ckb')">Use browser cookies</button></div>
     <div class="row mt"><input id="ck" style="flex:1" placeholder="…or a cookies.txt file path">
@@ -516,11 +740,17 @@ function render(){
   <div class="card"><b>Media server</b>
     <p class="hint" style="margin:4px 0 12px">Set JELLYFIN_URL + JELLYFIN_TOKEN (or PLEX_URL + PLEX_TOKEN) before starting Tuneget; the library refreshes when a batch finishes.</p>
     <div class="row" style="margin:0"><button class="btn" onclick="mr('jellyfin')">Refresh Jellyfin</button>
-    <button class="btn" onclick="mr('plex')">Refresh Plex</button></div></div></div>`;
- syncBr();
- if(cur=='library'){libLoad();subsLoad()}
- if(cur=='settings'){health();stPoll();depsLoad()}
- if(cur=='download')pollNow();
+    <button class="btn" onclick="mr('plex')">Refresh Plex</button></div>
+    <div class="msg" id="msg2"></div></div></div>`;
+ }
+ return `<h1 class="page">Settings & health</h1>
+  <p class="sub">Appearance, dependencies and update notifications, engine health, and the fixes for when YouTube asks questions.</p>
+  ${tabs}${body}`;
+}
+async function depsSetting(patch){
+ const d=await post('/api/deps/settings',patch);DEPS=d;cfg.deps=d;railStatus();
+ const el=$('checker-detail');if(el&&d.checker)el.textContent=d.checker.detail;
+ toast('Saved');
 }
 
 /* ---------- preview with thumbnails + playlist selection ---------- */
@@ -608,12 +838,12 @@ async function analyze(){
    <div><h3>${esc(r.title||'')}</h3><div class="meta-line">${esc(r.kind)}${r.count>1?' · '+r.count+' items':''}${r.duration?' · '+fmtT(r.duration):''}${r.uploader?' · '+esc(r.uploader):''}</div></div></div>`;
  if(r.formats&&r.formats.length){
   h+=`<div style="padding:6px 16px 16px"><label class="lab" style="margin-top:10px">Exact format (optional — overrides quality)</label>
-  <table class="fmt"><thead><tr><th></th><th>Quality</th><th>Codec</th><th>Audio</th><th>Size</th><th class="mono">ID</th></tr></thead><tbody>
+  <div class="tblwrap"><table class="fmt"><thead><tr><th></th><th>Quality</th><th>Codec</th><th>Audio</th><th>Size</th><th class="mono">ID</th></tr></thead><tbody>
   <tr><td><input type="radio" name="fid" value="" checked onchange="AN._fid=''"></td><td colspan="5">Auto — use the quality picker above</td></tr>
   ${[...r.formats].reverse().map(f=>`<tr><td><input type="radio" name="fid" value="${esc(f.id)}" onchange="AN._fid=this.value"></td>
     <td><b>${f.height?f.height+'p':''}</b>${f.fps?' '+f.fps+'fps':''}</td><td>${esc(f.vcodec)}</td><td>${esc(f.acodec)}</td>
     <td class="num">${f.size?fmtB(f.size):'—'}</td><td class="mono">${esc(f.id)}</td></tr>`).join('')}
-  </tbody></table></div>`;
+  </tbody></table></div></div>`;
  }
  if(r.subtitles&&r.subtitles.length){
   h+=`<div style="padding:0 16px 16px"><label class="lab">Subtitle languages</label>
@@ -700,7 +930,7 @@ function jobHTML(j){
    ${dl?`<span>left <b class="num">${fmtT(j.eta)||'—'}</b></span><span class="num">${fmtS(j.speed)}</span>`:''}
    ${j.state=='scheduled'?`<span>starts ${new Date(j.run_at*1000).toLocaleString()}</span>`:''}
    ${j.state=='done'?`<span class="num">${fmtB(j.size)}</span>`:''}</div>
-  ${j.warning?`<div class="err" style="color:var(--warn)">${esc(j.warning)} <button class="btn small" onclick="go('settings')">Fix in Settings</button></div>`:''}
+  ${j.warning?`<div class="err" style="color:var(--warn)">${esc(j.warning)} <button class="btn small" onclick="go('settings','advanced')">Fix in Settings</button></div>`:''}
   ${j.error?`<div class="err">${esc(j.error)}</div>`:''}</div>`;
 }
 function queueHTML(s){
@@ -817,6 +1047,7 @@ async function depsLoad(){
  try{DEPS=await get('/api/deps')}catch(e){return}
  const box=$('depsbox');if(box)box.innerHTML=depsHTML(DEPS);
  const auto=$('depsauto');if(auto)auto.checked=!!DEPS.auto_update;
+ cfg.deps=DEPS;railStatus();
  const st=DEPS.install_state||{};
  clearTimeout(depsTimer);
  if(['checking','downloading','installing','ready'].includes(st.state))
@@ -850,7 +1081,7 @@ async function depsCheck(){
  }catch(e){if(m)m.textContent='Check failed: '+e.message}
  depsLoad();
 }
-async function depsAuto(el){await post('/api/deps/settings',{auto_update:el.checked});depsLoad()}
+async function depsAuto(el){await depsSetting({auto_update:el.checked});depsLoad()}
 async function depsCustom(){
  const m=$('depsmsg');
  try{const r=await post('/api/deps/custom',{path:$('depspath').value});
@@ -944,12 +1175,22 @@ async function updPoll(){
 /* ---------- boot ---------- */
 (async()=>{
  const h=new URLSearchParams(location.hash.slice(1));
- document.documentElement.dataset.theme=h.get('theme')||localStorage.getItem('th')||'dark';
+ applyTheme(h.get('theme')||localStorage.getItem('tg_theme')
+   ||localStorage.getItem('th')||'graphite');
+ applyAccent(h.get('accent')||localStorage.getItem('tg_accent')||'');
+ applyRadius(localStorage.getItem('tg_radius')||'soft');
  if(h.get('tab'))cur=h.get('tab');
- cfg=await get('/api/config');
+ if(h.get('settings')){setTab=h.get('settings');
+   localStorage.setItem('tg_settab',setTab)}
+ cfg=await get('/api/config');DEPS=cfg.deps||null;
  $('ver').textContent='v'+cfg.version;railStatus();railQueue([]);
  $('ffmpeg-note').textContent=cfg.ffmpeg?'':'ffmpeg not found — see Settings';
  render();pollLoop();setTimeout(updCheck,1500);setTimeout(depsFirstRun,600);
+ if(h.get('update')=='1'&&cur=='settings')
+   setTimeout(()=>{if(depsUpdates(DEPS).length)depsInstall()},900);
+ setInterval(async()=>{try{DEPS=await get('/api/deps');cfg.deps=DEPS;
+   railStatus();if(cur=='settings'&&setTab=='dependencies')depsLoad()}
+  catch(e){}},60000);
 })();
 </script>
 </body>

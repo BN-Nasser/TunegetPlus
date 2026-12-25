@@ -102,8 +102,9 @@ fails its check, the previous copy is restored.
 
 ## Automatic updates
 
-After the first consent, Tuneget checks for dependency updates at most
-once a day. **Checking, downloading and staging run in a background
+After the first consent, Tuneget checks for dependency updates at the
+configured interval — **daily by default**, hourly to weekly or off
+(Settings → Dependencies, or `tg deps --check-interval-hours 6`). **Checking, downloading and staging run in a background
 thread — the app window, the terminal and running downloads are never
 blocked or frozen.** If a video download is using the current ffmpeg,
 the verified new copy waits staged (`ffmpeg/pending`) and the atomic
@@ -125,13 +126,31 @@ A current system ffmpeg belongs to your package manager and is never
 touched or duplicated; a genuinely old one is updated via a managed
 copy alongside it, never by modifying the system copy.
 
-Turn it off (or back on) in **Settings & health → Dependencies →
-Update automatically**, or:
+Turn it off (or back on) in **Settings → Dependencies → Update
+automatically**, or:
 
 ```bash
 tg deps --no-auto-update
 tg deps --auto-update
+tg deps --check-interval-hours 6   # 1, 6, 12, 24 (default), 72, 168, 0=off
+tg deps --notify                   # desktop notification (default)
+tg deps --no-notify
+tg deps --background               # check even when Tuneget is closed
+tg deps --no-background
 ```
+
+## Update notifications (1.7.5)
+
+When an update is ready (or was installed automatically), Tuneget shows
+an in-app banner and a sidebar badge, plus a desktop notification.
+Clicking the notification opens **Settings → Dependencies** and starts
+the update. Outside Snap, "check even when Tuneget is closed" registers
+a systemd user timer (Linux), a LaunchAgent (macOS) or a Task Scheduler
+task (Windows) that runs `tg deps check-notify` at the chosen interval.
+Inside strict Snap no user-session background service can be registered
+from the sandbox (snap daemons run as root in the system session, with
+no desktop notification access), so checks run on launch and while the
+window is open; Settings states this plainly.
 
 ## Commands
 
@@ -141,6 +160,7 @@ tg deps install    # consent + install only what is missing/old (existing curren
 tg deps install spotdl   # just spotdl (Spotify) / rich / yt-dlp / ffmpeg / ffprobe (optional) / all
 tg deps update     # update managed copies now
 tg deps check      # check for updates, download nothing
+tg deps check-notify  # check + desktop notification (what the timer runs)
 tg deps --ffmpeg-path /usr/bin/ffmpeg   # use an existing ffmpeg
 tg doctor          # full health check, including dependencies
 ```
@@ -156,5 +176,5 @@ pinned pip wheel when the interpreter has no pip) and — Windows only,
 when no Python exists — python.org (embeddable runtime), over HTTPS,
 with SHA-256 verification of every file/wheel.
 No telemetry is sent; the update check asks those two sources what the
-newest version is, at most once a day, and only after you consented to a
+newest version is, at the configured interval, and only after you consented to a
 managed install. Declining (Later) means no dependency downloads at all.

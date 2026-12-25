@@ -171,7 +171,9 @@ def build_parser():
     dp = sub.add_parser("deps", help="external dependencies: ffmpeg, yt-dlp, "
                         "spotdl, rich -- installed for your user, kept up to date")
     dp.add_argument("action", nargs="?", default="status",
-                    choices=["status", "install", "update", "check"])
+                    choices=["status", "install", "update", "check",
+                             "check-notify", "checker-install",
+                             "checker-remove"])
     dp.add_argument("target", nargs="?", default=None,
                     choices=["ffmpeg", "ffprobe", "yt-dlp", "spotdl",
                              "rich", "all"],
@@ -186,12 +188,36 @@ def build_parser():
                     action="store_false",
                     help="disable automatic dependency updates")
     dp.add_argument("--json", action="store_true", help="raw JSON")
+    dp.add_argument("--check-interval-hours", type=int, default=None,
+                    choices=[1, 6, 12, 24, 72, 168, 0],
+                    help="how often to check for dependency updates "
+                         "(0 = off, default 24)")
+    dp.add_argument("--notify", dest="notify_updates",
+                    action="store_true", default=None,
+                    help="desktop notification when updates are ready")
+    dp.add_argument("--no-notify", dest="notify_updates",
+                    action="store_false",
+                    help="no desktop update notifications")
+    dp.add_argument("--background", dest="background_checker",
+                    action="store_true", default=None,
+                    help="check even when Tuneget is closed "
+                         "(system timer; not inside Snap)")
+    dp.add_argument("--no-background", dest="background_checker",
+                    action="store_false",
+                    help="only check while Tuneget is open")
+    dp.add_argument("--force", action="store_true",
+                    help="with check-notify: check now, ignore interval")
     add_common(dp)
     mr = sub.add_parser("media-refresh", help="ask Jellyfin or Plex to rescan")
     mr.add_argument("kind", choices=["jellyfin", "plex"])
     u = sub.add_parser("ui", help="open the Tuneget desktop window")
     u.add_argument("--port", type=int, default=8765); u.add_argument("--no-open", action="store_true")
     u.add_argument("--browser", action="store_true", help="open in the browser instead of the desktop window")
+    u.add_argument("--tab", default=None, help="open on this tab")
+    u.add_argument("--settings-tab", default=None,
+                   help="open this Settings tab (e.g. dependencies)")
+    u.add_argument("--update-deps", action="store_true",
+                   help="start the dependency update on open")
     tu = sub.add_parser("tui", help="premium terminal dashboard (keyboard driven)")
     add_common(tu)
     return ap
@@ -569,11 +595,60 @@ def cmd_deps(a, lang="en"):
         _refresh_ffmpeg()
         print("✓ Using existing ffmpeg %s at %s" % (r["version"], r["path"]))
         return 0
-    if getattr(a, "auto_update", None) is not None:
-        deps.set_auto_update(a.auto_update)
-        print("✓ Automatic dependency updates %s."
-              % ("on" if a.auto_update else "off"))
+    if isinstance(getattr(a, "auto_update", None), bool) or \
+            isinstance(getattr(a, "check_interval_hours", None), int) or \
+            isinstance(getattr(a, "notify_updates", None), bool) or \
+            isinstance(getattr(a, "background_checker", None), bool):
+        deps.set_update_settings(
+            auto_update=a.auto_update if isinstance(
+                getattr(a, "auto_update", None), bool) else None,
+            check_interval_hours_value=a.check_interval_hours
+            if isinstance(getattr(a, "check_interval_hours", None),
+                          int) else None,
+            notify_updates=a.notify_updates if isinstance(
+                getattr(a, "notify_updates", None), bool) else None,
+            background_checker=a.background_checker if isinstance(
+                getattr(a, "background_checker", None), bool) else None)
+        from . import updater
+        if getattr(a, "background_checker", None) is False:
+            updater.remove_background_checker()
+        elif getattr(a, "background_checker", None) or \
+                getattr(a, "check_interval_hours", None) is not None:
+            if deps.load_state().get("background_checker") is not False:
+                print("  " + updater.install_background_checker(
+                    getattr(a, "check_interval_hours", None))["detail"])
+        print("✓ Update settings saved (auto-update %s, check every "
+              "%s h, notifications %s, background %s)."
+              % ("on" if deps.load_state().get("auto_update")
+                 is not False else "off",
+                 deps.check_interval_hours(),
+                 "on" if deps.load_state().get("notify_updates")
+                 is not False else "off",
+                 "on" if deps.load_state().get("background_checker")
+                 is not False else "off"))
     action = getattr(a, "action", "status") or "status"
+    if action in ("check-notify", "checker-install", "checker-remove"):
+        from . import updater
+        if action == "checker-install":
+            print(updater.install_background_checker()["detail"])
+            return 0
+        if action == "checker-remove":
+            print(updater.remove_background_checker()["detail"])
+            return 0
+        r = updater.check_and_notify(force=getattr(a, "force", False))
+        if getattr(a, "json", False):
+            print(json.dumps(r, ensure_ascii=False, indent=1,
+                             default=str))
+        elif r.get("skipped"):
+            print("Dependency check skipped (%s)." % r["skipped"])
+        elif r.get("updated"):
+            print("Updated: %s" % ", ".join(r["updated"]))
+        elif r.get("available"):
+            print("Update available: %s — `tg deps update`"
+                  % ", ".join(r["available"]))
+        else:
+            print("Dependencies are up to date.")
+        return 0
     if action == "status":
         st = deps.status()
         if getattr(a, "json", False):
@@ -649,8 +724,13 @@ def cmd_deps(a, lang="en"):
             print("  ✓ python %s (%s) %s"
                   % (st["python"]["version"], st["python"]["source"],
                      st["python"]["path"]))
-        print("  auto-update: %s · last check: %s"
+        from . import updater
+        print("  checker: %s" % updater.checker_status()["detail"])
+        print("  auto-update: %s · check every %s h · notify: %s · "
+              "last check: %s"
               % ("on" if st["auto_update"] else "off",
+                 st["check_interval_hours"],
+                 "on" if st["notify_updates"] else "off",
                  time.strftime("%Y-%m-%d %H:%M",
                                time.localtime(st["last_check"]))
                  if st["last_check"] else "never"))
@@ -993,7 +1073,15 @@ def main(argv=None):
 def dispatch(a, lang="en"):
     if a.cmd == "ui":
         from .server import serve
-        return serve(a.port, not a.no_open, use_window=not a.browser)
+        frag = ""
+        if getattr(a, "tab", None):
+            frag = "#tab=" + a.tab
+            if getattr(a, "settings_tab", None):
+                frag += "&settings=" + a.settings_tab
+            if getattr(a, "update_deps", False):
+                frag += "&update=1"
+        return serve(a.port, not a.no_open, use_window=not a.browser,
+                     initial_hash=frag)
     if a.cmd == "tui":
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
             print_menu(lang)          # never hang a pipe waiting for keys

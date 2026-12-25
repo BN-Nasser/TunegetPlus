@@ -14,7 +14,7 @@ Paste links, preview exactly what will be fetched (thumbnails included), pick qu
 - **The extras competitors charge for**: SponsorBlock (remove or mark), subtitle language picker with embedding, chapter markers or split-by-chapter files, trim a section (`01:30-04:00`), filename templates, proxy support, browser-cookies import for bot checks, drag-and-drop links, clipboard link detection, completion notifications, Jellyfin/Plex library refresh.
 - **Search, import list, subscriptions** (follow a channel, get new videos), **library**, **health** page and a real **self test**.
 - **One engine** for the app window, the terminal, and other apps — see [ENGINE.md](tuneget-app/ENGINE.md) for the JSON contract Rukn uses.
-- Dark and light themes, keyboard friendly (`Ctrl+Enter` previews, `Alt+1…4` switches sections).
+- Six themes (Graphite, Paper, Midnight, Forest, Plum, Sand) plus a custom accent color and tabbed Settings (Appearance, Dependencies, Health, Advanced), keyboard friendly (`Ctrl+Enter` previews, `Alt+1…4` switches sections).
 
 | Dark | Light |
 |---|---|
@@ -83,7 +83,7 @@ Every error ends with the next step to try, not a stack trace.
 | `tg queue` | Unfinished queue saved from the last session |
 | `tg retry` | Re-download missing files + unfinished queue items |
 | `tg doctor` / `health` | ffmpeg, yt-dlp, node, spotdl, GPU, embed defaults |
-| `tg deps` | External dependencies: status · `tg deps install\|update\|check` (ffmpeg, yt-dlp, spotdl, rich — user-installed, auto-updated) |
+| `tg deps` | External dependencies: status · `tg deps install\|update\|check\|check-notify` (ffmpeg, yt-dlp, spotdl, rich — user-installed, auto-updated) |
 | `tg tui` | Dashboard: `↑↓/jk` move · `Enter` open · `d` download · `p` preview · `s` search · `l` library · `h` doctor · `v` paste · `r` retry · `a` AR/EN · `?` help · `q` quit |
 | `tg get <url> …` | Full power: `--at 03:00` schedule · `--limit 500` KB/s · `--preset clean\|artist-title\|date-title\|channel-title\|numbered` · `--subs en,ar` · `--sponsorblock remove` · `--trim 01:30-04:00` · `--json-events` |
 

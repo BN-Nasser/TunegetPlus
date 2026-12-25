@@ -18,6 +18,7 @@ It imports nothing from tuneget, so it works in any spotdl environment.
 """
 import json
 import logging
+import os
 import sys
 
 
@@ -97,6 +98,18 @@ def main():
     site = sys.argv[1] if len(sys.argv) > 1 else ""
     if site:
         sys.path.insert(0, site)
+    # Honour a system/corporate CA bundle: spotdl's tree ships certifi,
+    # which otherwise ignores SSL_CERT_FILE and fails behind a proxy
+    # with a private CA ("self-signed certificate in certificate chain").
+    ca = os.environ.get("SSL_CERT_FILE")
+    if ca and os.path.isfile(ca):
+        os.environ.setdefault("REQUESTS_CA_BUNDLE", ca)
+        os.environ.setdefault("CURL_CA_BUNDLE", ca)
+        try:
+            import certifi
+            certifi.where = lambda: ca
+        except Exception:
+            pass
     req = json.loads(sys.stdin.read() or "{}")
     op = req.get("op")
     try:

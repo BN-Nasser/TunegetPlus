@@ -1,6 +1,6 @@
 import json, os, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from . import APP_NAME, __version__, core, deps, update
+from . import APP_NAME, __version__, core, deps, update, updater
 
 WEB = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(__file__)), "tuneget", "web") \
     if getattr(sys, "_MEIPASS", None) else os.path.join(os.path.dirname(__file__), "web")
@@ -73,9 +73,9 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"app": APP_NAME, "version": __version__, "outdir": core.default_dir(),
                                     "ffmpeg": core.HAS_FFMPEG, "video_q": core.VIDEO_QUALITIES,
                                     "audio_fmt": core.AUDIO_FORMATS, "bitrates": core.AUDIO_BITRATES,
-                                    "deps": deps.status()})
+                                    "deps": _deps_status()})
         if self.path == "/api/deps":
-            return self._send(200, deps.status())
+            return self._send(200, _deps_status())
         if self.path == "/api/history":
             return self._send(200, {"items": MGR.store.history()})
         if self.path == "/api/update/check":
@@ -115,7 +115,7 @@ class H(BaseHTTPRequestHandler):
             # the ffmpeg swap waits for an idle moment.
             if deps.STATE.get("state") in ("checking", "downloading",
                                            "installing"):
-                return S(200, deps.status())
+                return S(200, _deps_status())
             busy = lambda: MGR is not None and any(  # noqa: E731
                 j["state"] in ("downloading", "processing")
                 for j in MGR.snapshot())
@@ -147,14 +147,25 @@ class H(BaseHTTPRequestHandler):
                 core.refresh_ffmpeg(force=True)
             threading.Thread(target=work, daemon=True,
                              name="deps-background").start()
-            return S(200, deps.status())
+            return S(200, _deps_status())
         if p == "/api/deps/decline":
             deps.decline(d.get("what") or "ffmpeg")
-            return S(200, deps.status())
+            return S(200, _deps_status())
         if p == "/api/deps/settings":
-            if "auto_update" in d:
-                deps.set_auto_update(bool(d["auto_update"]))
-            return S(200, deps.status())
+            deps.set_update_settings(
+                auto_update=d.get("auto_update"),
+                check_interval_hours_value=d.get("check_interval_hours"),
+                notify_updates=d.get("notify_updates"),
+                background_checker=d.get("background_checker"))
+            if d.get("background_checker") is False:
+                updater.remove_background_checker()
+            elif d.get("background_checker") or \
+                    d.get("check_interval_hours") is not None:
+                if deps.load_state().get("background_checker") \
+                        is not False:
+                    updater.install_background_checker(
+                        d.get("check_interval_hours"))
+            return S(200, _deps_status())
         if p == "/api/deps/custom":
             if d.get("kind") == "spotdl":
                 r = deps.set_custom_spotdl(d.get("path") or "")
@@ -242,7 +253,14 @@ class H(BaseHTTPRequestHandler):
 ST = {"running": False, "results": [], "current": ""}
 
 
-def serve(port=8765, open_browser=True, use_window=True):
+def _deps_status():
+    st = deps.status()
+    st["checker"] = updater.checker_status()
+    st["update_summary"] = deps.load_state().get("last_update_summary")
+    return st
+
+
+def serve(port=8765, open_browser=True, use_window=True, initial_hash=""):
     """Serve the UI. By default it opens in Tuneget's own desktop window;
     the browser is only a fallback (or with --browser)."""
     global MGR, SUBS
@@ -257,6 +275,11 @@ def serve(port=8765, open_browser=True, use_window=True):
         print(f"{APP_NAME}: port {port} busy, using "
               f"{srv.server_address[1]} instead.")
     url = f"http://127.0.0.1:{srv.server_address[1]}"
+    updater.start_periodic(
+        busy=lambda: any(j["state"] in ("downloading", "processing")
+                         for j in MGR.snapshot()))
+    if initial_hash:
+        url = url + "/" + initial_hash
     if open_browser and use_window:
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         from .desktop import open_desktop_window

@@ -1,4 +1,4 @@
-tunegetplus (1.7.4) noble; urgency=medium
+tunegetplus (1.7.5) noble; urgency=medium
 
   * Dense premium layout with no empty voids: content uses the full
     window width (max 1480px), the Queue / Search / Library panels
