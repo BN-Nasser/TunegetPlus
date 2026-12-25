@@ -96,7 +96,7 @@ class TestSnapPortalFix(unittest.TestCase):
              / "snap" / "snapcraft.yaml").read_text()
         self.assertIn("- network-status", y)
         self.assertIn("GIO_USE_PROXY_RESOLVER: dummy", y)
-        self.assertIn('version: "1.7.1"', y)
+        self.assertIn('version: "1.7.2"', y)
         self.assertIn("GIO_USE_PROXY_RESOLVER: dummy", y)
 
     def test_snap_shrink_cleanup_and_xz(self):
@@ -114,7 +114,7 @@ class TestSnapPortalFix(unittest.TestCase):
             self.assertIn(snap, y)
         for keep in ("usr/lib/tunegetplus/*",
                      "usr/lib/python3/dist-packages/gi/*",
-                     "WebKit2-4.1.typelib",
+                     "usr/lib/*/girepository-1.0/*.typelib",
                      "usr/share/icons/hicolor/512x512/apps/tuneget.png"):
             self.assertIn(keep, y)
         for bad in ("spotdl", "yt_dlp", "rich", "ffmpeg"):
@@ -196,6 +196,81 @@ class TestFfmpegWiring(unittest.TestCase):
                 os.environ.pop("TUNEGET_FFMPEG", None)
                 self.assertNotEqual(core._resolve_ffmpeg(), ff)
                 self.assertNotIn(ff, core._ffmpeg_candidates())
+
+
+class TestIconLaunch(unittest.TestCase):
+    """1.7.2: clicking the Snap icon must open the window.
+
+    Root cause of the 1.7.1 failure: the desktop file said
+    "Exec=tuneget ui", snapd rewrote it to /snap/bin/tuneget keeping
+    the "ui" argument, and the app command already is "bin/tuneget
+    ui" -- so the CLI received "ui ui", argparse exited with code 2,
+    and Terminal=false hid it. The icon silently did nothing while
+    tuneget.tg worked.
+    """
+
+    def _snapcraft(self):
+        import pathlib
+        return (pathlib.Path(__file__).parent.parent.parent
+                / "snap" / "snapcraft.yaml").read_text()
+
+    def test_snap_desktop_exec_has_no_duplicate_ui(self):
+        y = self._snapcraft()
+        self.assertIn("command: bin/tuneget ui", y)  # baked-in ui
+        self.assertIn("Exec=tuneget|", y)  # sed writes exactly this
+        self.assertNotIn("Exec=tuneget ui|", y)
+        self.assertIn("grep -qx 'Exec=tuneget'", y)  # build guard
+
+    def test_cleanup_protects_all_typelibs(self):
+        y = self._snapcraft()
+        self.assertIn("usr/lib/*/girepository-1.0/*.typelib", y)
+        for tl in ("Gtk-3.0", "WebKit2-4.1", "Gdk-3.0", "Gio-2.0"):
+            self.assertIn(tl, y)  # named in the build guard
+
+    def test_cli_collapses_duplicate_ui(self):
+        from tuneget import cli
+        from tuneget import server
+        with mock.patch.object(server, "serve", return_value=0) as srv:
+            self.assertEqual(cli.main(["ui", "ui"]), 0)
+            srv.assert_called_once()
+            self.assertEqual(cli.main(["ui"]), 0)
+
+    def test_missing_deps_still_open_window(self):
+        # ffmpeg/yt-dlp missing must not block the window: the user
+        # installs dependencies from inside the app (Settings >
+        # Dependencies / first-run consent).
+        from tuneget import deps
+        fake = FakeWebview()
+        missing = {"ffmpeg": {"found": False}, "yt_dlp": {"found": False}}
+        with mock.patch.object(desktop, "_load_webview", return_value=fake), \
+             mock.patch.object(desktop, "wait_ready", return_value=True), \
+             mock.patch.object(deps, "status", return_value=missing), \
+             mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("TUNEGET_BROWSER", None)
+            os.environ.pop("SNAP", None)
+            self.assertTrue(
+                desktop.open_desktop_window("http://127.0.0.1:8765"))
+        self.assertEqual(fake.created[1], "http://127.0.0.1:8765")
+
+    def test_backend_failure_is_logged_not_silent(self):
+        with tempfile.TemporaryDirectory() as d, \
+             mock.patch("tuneget.store.data_dir", return_value=d):
+            path = desktop.log_launch_failure("boom", "http://127.0.0.1:8765")
+            self.assertTrue(path and os.path.isfile(path))
+            self.assertIn("boom", open(path).read())
+
+    def test_webview_start_crash_falls_back(self):
+        fake = FakeWebview()
+        fake.start = mock.Mock(side_effect=RuntimeError("no display"))
+        with mock.patch.object(desktop, "_load_webview", return_value=fake), \
+             mock.patch.object(desktop, "wait_ready", return_value=True), \
+             mock.patch.object(desktop, "log_launch_failure") as log, \
+             mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("TUNEGET_BROWSER", None)
+            os.environ.pop("SNAP", None)
+            self.assertFalse(
+                desktop.open_desktop_window("http://127.0.0.1:8765"))
+            log.assert_called()
 
 
 if __name__ == "__main__":

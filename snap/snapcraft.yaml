@@ -1,6 +1,6 @@
 name: tuneget
 base: core24
-version: "1.7.1"
+version: "1.7.2"
 summary: Download YouTube & Spotify — preview, pick quality, done
 description: |
   Tuneget+ downloads YouTube videos and playlists and Spotify playlists
@@ -174,7 +174,14 @@ parts:
       cp assets/tuneget.desktop "$CRAFT_PART_INSTALL/usr/share/applications/"
       cp assets/tuneget-icon-512.png \
          "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/tuneget.png"
-      sed -i 's|^Exec=.*|Exec=tuneget ui|' \
+      # Exec must be exactly the app name: snapd rewrites it to
+      # /snap/bin/tuneget and keeps any arguments, and the app command
+      # already is "bin/tuneget ui". "Exec=tuneget ui" therefore ran
+      # "bin/tuneget ui ui", argparse exited, and clicking the icon
+      # silently did nothing (the 1.7.1 icon-launch bug).
+      sed -i 's|^Exec=.*|Exec=tuneget|' \
+         "$CRAFT_PART_INSTALL/usr/share/applications/tuneget.desktop"
+      grep -qx 'Exec=tuneget' \
          "$CRAFT_PART_INSTALL/usr/share/applications/tuneget.desktop"
 
   # 1.7.1 shrink: the gnome extension already mounts gnome-46-2404
@@ -208,9 +215,7 @@ parts:
           case "$rel" in
             usr/lib/tunegetplus/*|lib/python3.12/site-packages/*|\
             usr/lib/python3/dist-packages/gi/*|\
-            usr/lib/*/girepository-1.0/Gtk-3.0.typelib|\
-            usr/lib/*/girepository-1.0/WebKit2-4.1.typelib|\
-            usr/lib/*/girepository-1.0/JavaScriptCore-4.1.typelib|\
+            usr/lib/*/girepository-1.0/*.typelib|\
             usr/share/applications/tuneget.desktop|\
             usr/share/icons/hicolor/512x512/apps/tuneget.png|\
             bin/tuneget|bin/tg|bin/tuneget-cli)
@@ -238,8 +243,21 @@ parts:
       # Fail the build loudly if the shrink ever eats the app itself.
       for must in usr/lib/tunegetplus/tuneget/desktop.py \
                   usr/share/applications/tuneget.desktop \
-                  usr/share/icons/hicolor/512x512/apps/tuneget.png; do
+                  usr/share/icons/hicolor/512x512/apps/tuneget.png \
+                  bin/tuneget bin/tg; do
         test -e "$CRAFT_PRIME/$must" || { echo "cleanup removed $must" >&2; exit 1; }
+      done
+      # Icon-launch guard: Exec must be exactly the app name (see the
+      # sed above); "Exec=tuneget ui" doubles the baked-in "ui".
+      grep -qx 'Exec=tuneget' \
+        "$CRAFT_PRIME/usr/share/applications/tuneget.desktop" || {
+        echo "desktop Exec must be exactly 'Exec=tuneget'" >&2; exit 1; }
+      # The window backend needs its typelibs (Gtk/WebKit2 and their
+      # Gdk/Gio/Pango/Soup/... dependencies) inside the snap.
+      for tl in Gtk-3.0 WebKit2-4.1 JavaScriptCore-4.1 Gdk-3.0 Gio-2.0; do
+        ls "$CRAFT_PRIME"/usr/lib/*/girepository-1.0/$tl.typelib \
+          >/dev/null 2>&1 || {
+          echo "cleanup removed $tl.typelib" >&2; exit 1; }
       done
       # And fail if heavy external libraries ever sneak back in.
       for bad in ffmpeg ffprobe; do

@@ -194,6 +194,44 @@ def _watchdog(window, url, checks=6, interval=2.0):
             return  # real UI rendered
 
 
+def log_launch_failure(detail, url=""):
+    """Make a window failure visible: launch.log + desktop notification.
+
+    Clicking the icon must never fail silently (Terminal=false hides
+    stderr). Writes next to the app data and, when notify-send exists,
+    shows a notification with the local address. Returns the log path
+    or None. Never raises.
+    """
+    msg = f"{APP_NAME}: desktop window could not open: {detail}"
+    if url:
+        msg += f" (local address: {url})"
+    print(msg)
+    path = None
+    try:
+        from .store import data_dir
+        os.makedirs(data_dir(), exist_ok=True)
+        path = os.path.join(data_dir(), "launch.log")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+    except Exception:
+        path = None
+    try:
+        import shutil
+        import subprocess
+        exe = shutil.which("notify-send")
+        if exe:
+            body = ("The desktop window could not open. "
+                    + (f"Open {url} in your browser, or run "
+                       "'tuneget.tg doctor'." if url else
+                       "Run 'tuneget.tg doctor'."))
+            subprocess.Popen([exe, f"{APP_NAME} could not open", body],
+                             stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+    return path
+
+
 def _load_webview():
     """Import pywebview and verify a usable backend, else raise."""
     import webview  # noqa: F401  (ImportError -> caller falls back)
@@ -233,8 +271,8 @@ def open_desktop_window(url):
     try:
         webview = _load_webview()
     except Exception as e:
-        print(f"{APP_NAME}: desktop window unavailable ({e}); "
-              "opening in your browser instead.")
+        log_launch_failure(f"backend unavailable ({e}); "
+                           "opening in your browser instead", url)
         return False
     ready = wait_ready(url)
     api = _Api(url)
@@ -279,5 +317,14 @@ def open_desktop_window(url):
     try:
         webview.start(**kwargs)
     except TypeError:  # older pywebview without icon=/storage_path=/func=
-        webview.start(private_mode=False)
+        try:
+            webview.start(private_mode=False)
+        except Exception as e:
+            log_launch_failure(str(e), url)
+            return False
+    except Exception as e:
+        # A backend crash after create_window must not die silently
+        # behind Terminal=false; caller falls back to the browser.
+        log_launch_failure(str(e), url)
+        return False
     return True

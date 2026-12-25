@@ -1,4 +1,4 @@
-# Tuneget+ — Store listing (Snap `tuneget`, update to 1.7.1)
+# Tuneget+ — Store listing (Snap `tuneget`, update to 1.7.2)
 
 Snap: https://snapcraft.io/tuneget (publisher Mohamed Nasser)
 Title: Tuneget+
@@ -44,23 +44,29 @@ Icon: tuneget-app/assets/tuneget-icon-512.png (512x512, graphite #131417 +
 amber #e8a33d + play #f2f0ea — option 1, do not replace)
 
 ## Publish steps (Mohamed's Snapcraft account)
-1. CI builds the 1.7.1 snap artifact (package.yml) for amd64 + arm64 — or
+1. CI builds the 1.7.2 snap artifact (package.yml) for amd64 + arm64 — or
    build locally: `snapcraft` in repo root.
 2. Check the built size first (CI prints it; 1.7.0 was 153 MB, 1.7.1
    deduplicates the GNOME/WebKit runtime against the content snaps
    and uses xz). Then upload and release to latest/stable for BOTH
    amd64 and arm64 (Snapcraft web UI or
-   `snapcraft upload --release=stable tuneget_1.7.1_<arch>.snap`).
+   `snapcraft upload --release=stable tuneget_1.7.2_<arch>.snap`).
 3. Listing tab: paste title/summary/description above, keep the icon and
    screenshots, save. Listing text stays English-only.
 
-> Gate: upload only the 1.7.1 snap built from `main` after this change
+> Gate: upload only the 1.7.2 snap built from `main` after this change
 > lands. Do NOT promote a 1.4.1/1.5.0 build — those bundle ffmpeg inside the
 > snap. Verify the built snap contains no ffmpeg/ffprobe binary and no
-> spotdl/yt_dlp/rich vendor tree before releasing (1.7.1 gate).
+> spotdl/yt_dlp/rich vendor tree before releasing (1.7.2 gate).
 
-> Blank-window gate (1.6.2 fix, kept in 1.7.1): after installing the new snap, the
+> Blank-window gate (1.6.2 fix, kept in 1.7.2): after installing the new snap, the
 > desktop window must open with the full UI (no blank/black window, no
 > portal error line), `tuneget.tg doctor` must pass, and a best-quality
 > download must complete. The snap must plug `network-status` and
 > contain no ffmpeg/ffprobe binary.
+
+> Icon-launch gate (1.7.2): after installing, clicking the Tuneget icon
+> must open the desktop window (not only `tuneget.tg` in a terminal).
+> The built snap's desktop file must say exactly `Exec=tuneget` (the
+> app command already ends in `ui`), and with ffmpeg/yt-dlp missing
+> the window must still open and offer Settings > Dependencies install.

@@ -906,6 +906,13 @@ def retry_urls(store):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    # Icon-launch guard: the Snap app command already ends in "ui"
+    # (bin/tuneget ui) and snapd keeps desktop-file Exec arguments, so
+    # an "Exec=tuneget ui" desktop file delivered "ui ui" and argparse
+    # exited silently -- clicking the icon did nothing. Collapse a
+    # duplicated leading "ui" so any such launcher still opens.
+    while argv[:2] == ["ui", "ui"]:
+        argv = argv[1:]
     lang = term.lang_of()
     # `tuneget` / `tuneget --lang ar`: dashboard on a TTY, help on a pipe.
     bare_lang = [x for x in argv if x not in ("--lang", "en", "ar")

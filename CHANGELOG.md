@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased (full QA fixes)
+## 1.7.2 — 2026-12-25 (icon launch fix)
+- Clicking the Tuneget icon did nothing while `tuneget.tg` worked.
+  Root cause: the Snap desktop file said `Exec=tuneget ui`; snapd
+  rewrites that to `/snap/bin/tuneget` keeping the `ui` argument, and
+  the app command already is `bin/tuneget ui`, so the CLI received
+  `ui ui`, argparse exited, and `Terminal=false` hid the error.
+  The desktop `Exec` is now exactly `tuneget`, the CLI also collapses
+  a duplicated leading `ui`, and the Snap build fails if either
+  regresses.
+- The Snap cleanup now protects every GI typelib (Gtk/WebKit2 plus
+  their Gdk/Gio/GLib/Pango/Soup/... dependencies), not only three.
+- A desktop-window failure is never silent: it is written to
+  `launch.log` in the app data folder and shown as a desktop
+  notification with the local address; the browser fallback remains.
+- Missing ffmpeg/yt-dlp never block the window: it opens and the
+  dependencies are installed from inside the app (Settings >
+  Dependencies / first-run consent), as before.
+- Full QA fixes from the 1.7.1 pass:
 - A finished download could stay in the saved queue and download again
   on the next run; the queue is now persisted before a job shows as
   done, and restoring the queue skips jobs already in history.

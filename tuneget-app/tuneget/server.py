@@ -261,7 +261,11 @@ def serve(port=8765, open_browser=True, use_window=True):
             srv.shutdown()
             return 0
         # No desktop backend: fall through to the browser, server running.
-        open_window(url)
+        try:
+            open_window(url)
+        except Exception as e:
+            from .desktop import log_launch_failure
+            log_launch_failure(f"browser fallback failed ({e})", url)
         print(f"{APP_NAME} running at {url}  (Ctrl+C to stop)")
         try:
             threading.Event().wait()

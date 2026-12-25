@@ -1,3 +1,13 @@
+tunegetplus (1.7.2) noble; urgency=medium
+
+  * Fix Snap icon launch: desktop Exec is exactly "tuneget" (the app
+    command already ends in "ui"; "Exec=tuneget ui" delivered "ui ui"
+    and the CLI exited silently). CLI collapses a duplicated "ui".
+  * Snap cleanup protects every GI typelib; window failures are
+    logged to launch.log and notified, never silent.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Fri, 25 Dec 2026 12:00:00 +0200
+
 tunegetplus (1.7.1) noble; urgency=medium
 
   * Nothing heavy bundled: spotdl, yt-dlp and rich join ffmpeg as

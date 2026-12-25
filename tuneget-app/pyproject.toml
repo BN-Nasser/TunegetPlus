@@ -1,6 +1,6 @@
 [project]
 name = "tuneget"
-version = "1.7.1"
+version = "1.7.2"
 description = "Download YouTube videos/playlists and Spotify playlists, with a premium app window and a full CLI"
 requires-python = ">=3.11"
 # 1.7.0: nothing heavy is bundled. ffmpeg, yt-dlp, spotdl and rich are
