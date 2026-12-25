@@ -84,7 +84,7 @@ Every error ends with the next step to try, not a stack trace.
 | `tg retry` | Re-download missing files + unfinished queue items |
 | `tg doctor` / `health` | ffmpeg, yt-dlp, node, spotdl, GPU, embed defaults |
 | `tg deps` | External dependencies: status · `tg deps install\|update\|check` (ffmpeg, yt-dlp, spotdl, rich — user-installed, auto-updated) |
-| `tg tui` | Dashboard: `↑↓/jk` move · `Enter` open · `d` download · `p` preview · `s` search · `l` library · `h` doctor · `v` paste · `r` retry · `a` عربي/EN · `?` help · `q` quit |
+| `tg tui` | Dashboard: `↑↓/jk` move · `Enter` open · `d` download · `p` preview · `s` search · `l` library · `h` doctor · `v` paste · `r` retry · `a` AR/EN · `?` help · `q` quit |
 | `tg get <url> …` | Full power: `--at 03:00` schedule · `--limit 500` KB/s · `--preset clean\|artist-title\|date-title\|channel-title\|numbered` · `--subs en,ar` · `--sponsorblock remove` · `--trim 01:30-04:00` · `--json-events` |
 
 Arabic labels: `tg --lang ar` (or press `a` in the dashboard).
