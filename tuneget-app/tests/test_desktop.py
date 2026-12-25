@@ -71,7 +71,7 @@ class TestDesktopWindow(unittest.TestCase):
 
 
 class TestSnapPortalFix(unittest.TestCase):
-    """1.7.0: blank Snap window (portal NotAllowed) must not recur."""
+    """1.7.1: blank Snap window (portal NotAllowed) must not recur."""
 
     def test_harden_only_inside_snap(self):
         env = {"SNAP": "/snap/tuneget/current"}
@@ -96,7 +96,31 @@ class TestSnapPortalFix(unittest.TestCase):
              / "snap" / "snapcraft.yaml").read_text()
         self.assertIn("- network-status", y)
         self.assertIn("GIO_USE_PROXY_RESOLVER: dummy", y)
-        self.assertIn('version: "1.7.0"', y)
+        self.assertIn('version: "1.7.1"', y)
+        self.assertIn("GIO_USE_PROXY_RESOLVER: dummy", y)
+
+    def test_snap_shrink_cleanup_and_xz(self):
+        # 1.7.1: deduplicate against base/content snaps + xz, without
+        # ever removing the app, PyGObject, typelibs or the icon, and
+        # without re-bundling the external heavy libraries.
+        import pathlib
+        y = (pathlib.Path(__file__).parent.parent.parent
+             / "snap" / "snapcraft.yaml").read_text()
+        self.assertIn("compression: xz", y)
+        self.assertIn("cleanup:", y)
+        self.assertIn("after: [tuneget]", y)
+        for snap in ("core24", "gnome-46-2404", "gtk-common-themes",
+                     "mesa-2404"):
+            self.assertIn(snap, y)
+        for keep in ("usr/lib/tunegetplus/*",
+                     "usr/lib/python3/dist-packages/gi/*",
+                     "WebKit2-4.1.typelib",
+                     "usr/share/icons/hicolor/512x512/apps/tuneget.png"):
+            self.assertIn(keep, y)
+        for bad in ("spotdl", "yt_dlp", "rich", "ffmpeg"):
+            self.assertIn(bad, y)  # named in the forbidden guards
+        self.assertIn("extensions: [gnome]", y)
+        self.assertIn("icon: tuneget-app/assets/tuneget-icon-512.png", y)
 
     def test_loading_and_error_pages_are_never_blank(self):
         for html in (desktop.loading_html("http://127.0.0.1:8765"),

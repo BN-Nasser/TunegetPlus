@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.7.1 — 2026-12-25 (small Snap: deduplicate the GNOME runtime)
+- The Snap was 153 MB even though ffmpeg, yt-dlp, spotdl and rich are
+  external: `stage-packages` (python3-gi, GTK 3, WebKit2GTK 4.1)
+  dragged copies of WebKitGTK/JavaScriptCore/GTK/GLib/GStreamer/ICU
+  into the snap, while the Snapcraft gnome extension already mounts
+  gnome-46-2404 (which contains WebKit2GTK 4.1), gtk-common-themes
+  and mesa-2404 as content snaps on the core24 base.
+- Added the official Snapcraft cleanup part: every primed file that
+  already exists in core24 / gnome-46-2404 / gtk-common-themes /
+  mesa-2404 is removed from this snap and provided by the content
+  snaps at runtime. The app itself, pywebview, the PyGObject package,
+  the Gtk/WebKit/JavaScriptCore typelibs, the desktop file, the
+  option-1 icon and the entry points are explicitly protected, and
+  the build fails if cleanup ever removes them or if ffmpeg/ffprobe/
+  spotdl/yt_dlp/rich ever sneak back in.
+- Pruned data the local-UI window never uses: GStreamer plugins (no
+  media playback in the window; downloads use external ffmpeg),
+  hunspell/myspell dictionaries, sounds, themes and stock icon trees
+  (provided by the content snaps), docs/headers/pkgconfig, and unused
+  Python stdlib pieces (test/idlelib/tkinter/turtledemo/lib2to3).
+- `compression: xz` for the smallest squashfs.
+- Nothing else changes: the native desktop window stays (no browser
+  fallback), the 1.6.2 blank-window fix is untouched
+  (`network-status` plug, dummy GIO proxy resolver, `no_proxy` for
+  localhost), external dependencies are still reused and auto-updated
+  in the background, and the icon is unchanged.
+- CI now prints the built snap size and fails if the installed snap
+  contains ffmpeg/ffprobe/spotdl/yt_dlp/rich or lacks the
+  `network-status` plug.
+
 ## 1.7.0 — 2026-12-25 (nothing bundled: spotdl, yt-dlp and rich external too)
 - The package is now truly small: ffmpeg, yt-dlp, spotdl and rich are
   ALL external. The bundled vendor tree drops from ~71 MB to ~2 MB

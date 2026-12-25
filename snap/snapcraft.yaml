@@ -1,6 +1,6 @@
 name: tuneget
 base: core24
-version: "1.7.0"
+version: "1.7.1"
 summary: Download YouTube & Spotify — preview, pick quality, done
 description: |
   Tuneget+ downloads YouTube videos and playlists and Spotify playlists
@@ -28,6 +28,9 @@ description: |
 
   Download only content you have the right to download.
 grade: stable
+# xz: smallest squashfs; the snap is mostly duplicated runtime that
+# the cleanup part below removes, xz squeezes what remains.
+compression: xz
 confinement: strict
 license: MIT
 website: https://github.com/BN-Nasser/TunegetPlus
@@ -123,6 +126,40 @@ parts:
       - -lib/python3.12/site-packages/pydantic_core/**
       - -lib/python3.12/site-packages/pykakasi/**
       - -lib/python3.12/site-packages/Cryptodome/**
+      # 1.7.1 shrink: data the local-UI window never uses. Spellcheck
+      # dictionaries, sounds and icon/theme trees are provided by the
+      # gnome platform / gtk-common-themes content snaps at runtime;
+      # our own icon is re-added under hicolor/512x512/apps below and
+      # protected in the cleanup part. GStreamer plugins are pruned in
+      # cleanup (the window plays no media; downloads use ffmpeg).
+      - -usr/share/hunspell/**
+      - -usr/share/myspell/**
+      - -usr/share/sounds/**
+      - -usr/share/themes/**
+      - -usr/share/icons/Adwaita/**
+      - -usr/share/icons/hicolor/*/actions/**
+      - -usr/share/icons/hicolor/*/categories/**
+      - -usr/share/icons/hicolor/*/devices/**
+      - -usr/share/icons/hicolor/*/emblems/**
+      - -usr/share/icons/hicolor/*/emotes/**
+      - -usr/share/icons/hicolor/*/mimetypes/**
+      - -usr/share/icons/hicolor/*/places/**
+      - -usr/share/icons/hicolor/*/status/**
+      - -usr/share/gtk-doc/**
+      - -usr/share/gir-1.0/**
+      - -usr/lib/*/girepository-1.0/*.typelib.bak
+      - -usr/include/**
+      - -usr/lib/*/pkgconfig/**
+      - -usr/share/pkgconfig/**
+      - -usr/share/aclocal/**
+      - -usr/share/vala/**
+      # Python stdlib pieces Tuneget never imports (if primed at all).
+      - -usr/lib/python3.12/test/**
+      - -usr/lib/python3.12/idlelib/**
+      - -usr/lib/python3.12/tkinter/**
+      - -usr/lib/python3.12/turtledemo/**
+      - -usr/lib/python3.12/lib2to3/**
+      - -lib/python3.12/test/**
     override-build: |
       unset PYTHONPATH
       craftctl default
@@ -140,7 +177,82 @@ parts:
       sed -i 's|^Exec=.*|Exec=tuneget ui|' \
          "$CRAFT_PART_INSTALL/usr/share/applications/tuneget.desktop"
 
+  # 1.7.1 shrink: the gnome extension already mounts gnome-46-2404
+  # (GTK 3, WebKit2GTK 4.1, GLib, GStreamer, ICU...) and
+  # gtk-common-themes / mesa-2404 as content snaps, and core24 is the
+  # base. stage-packages above still drag copies of most of that into
+  # this snap (the 153 MB 1.7.0). This official cleanup part removes
+  # every primed file that already exists in the base/content snaps;
+  # at runtime the content snaps provide them (desktop-launch puts
+  # $SNAP/gnome-platform on LD_LIBRARY_PATH / GI_TYPELIB_PATH /
+  # XDG_DATA_DIRS, and the extension bind-mounts webkit2gtk-4.1).
+  # Protected, never removed even if a content snap has the same path:
+  # our app, pywebview, the PyGObject package + Gtk/WebKit typelibs
+  # (so `import gi` works regardless of platform PYTHONPATH), our
+  # desktop file and icon, and the entry points.
+  cleanup:
+    after: [tuneget]
+    plugin: nil
+    build-snaps: [core24, gnome-46-2404, gtk-common-themes, mesa-2404]
+    override-prime: |
+      set -eu
+      echo "cleanup: prime size before: $(du -sh "$CRAFT_PRIME" | cut -f1)"
+      for snap in core24 gnome-46-2404 gtk-common-themes mesa-2404; do
+        if [ ! -d "/snap/$snap/current" ]; then
+          echo "cleanup: /snap/$snap/current missing, skipping" >&2
+          continue
+        fi
+        cd "/snap/$snap/current"
+        find . -type f,l -print0 | while IFS= read -r -d '' f; do
+          rel="${f#./}"
+          case "$rel" in
+            usr/lib/tunegetplus/*|lib/python3.12/site-packages/*|\
+            usr/lib/python3/dist-packages/gi/*|\
+            usr/lib/*/girepository-1.0/Gtk-3.0.typelib|\
+            usr/lib/*/girepository-1.0/WebKit2-4.1.typelib|\
+            usr/lib/*/girepository-1.0/JavaScriptCore-4.1.typelib|\
+            usr/share/applications/tuneget.desktop|\
+            usr/share/icons/hicolor/512x512/apps/tuneget.png|\
+            bin/tuneget|bin/tg|bin/tuneget-cli)
+              continue ;;
+          esac
+          rm -f "$CRAFT_PRIME/$rel"
+        done
+      done
+      # Media plugins: the window only renders the local UI (no
+      # <video>/<audio> playback; downloads/merging use external
+      # ffmpeg). Drop any GStreamer plugin libraries the content
+      # snaps did not already deduplicate, plus spellcheck/ICU data
+      # trees that survived priming.
+      rm -rf "$CRAFT_PRIME"/usr/lib/*/gstreamer-1.0 \
+             "$CRAFT_PRIME"/usr/libexec/gstreamer-1.0 \
+             "$CRAFT_PRIME/usr/share/hunspell" \
+             "$CRAFT_PRIME/usr/share/myspell" \
+             "$CRAFT_PRIME/usr/share/sounds" \
+             "$CRAFT_PRIME/usr/share/themes" \
+             "$CRAFT_PRIME/usr/share/icons/Adwaita" \
+             "$CRAFT_PRIME/usr/share/icu" 2>/dev/null || true
+      # Drop now-empty directories left by deduplication.
+      find "$CRAFT_PRIME" -depth -type d -empty -delete 2>/dev/null || true
+      echo "cleanup: prime size after: $(du -sh "$CRAFT_PRIME" | cut -f1)"
+      # Fail the build loudly if the shrink ever eats the app itself.
+      for must in usr/lib/tunegetplus/tuneget/desktop.py \
+                  usr/share/applications/tuneget.desktop \
+                  usr/share/icons/hicolor/512x512/apps/tuneget.png; do
+        test -e "$CRAFT_PRIME/$must" || { echo "cleanup removed $must" >&2; exit 1; }
+      done
+      # And fail if heavy external libraries ever sneak back in.
+      for bad in ffmpeg ffprobe; do
+        if find "$CRAFT_PRIME" -name "$bad" -type f | grep -q .; then
+          echo "forbidden bundled binary in snap: $bad" >&2; exit 1
+        fi
+      done
+      for bad in spotdl yt_dlp rich; do
+        if [ -e "$CRAFT_PRIME/lib/python3.12/site-packages/$bad" ]; then
+          echo "forbidden bundled library in snap: $bad" >&2; exit 1
+        fi
+      done
+
 platforms:
   amd64:
   arm64:
-

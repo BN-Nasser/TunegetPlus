@@ -1,4 +1,4 @@
-tunegetplus (1.7.0) noble; urgency=medium
+tunegetplus (1.7.1) noble; urgency=medium
 
   * Nothing heavy bundled: spotdl, yt-dlp and rich join ffmpeg as
     external, user-installed dependencies (existing copies reused,
