@@ -609,7 +609,26 @@ class Manager:
             j.state, j.pct, j.eta = "processing", 100.0, 0
             return
         refresh_ffmpeg()
-        with yt_dlp.YoutubeDL(self._opts(j)) as y:
+        opts = self._opts(j)
+        try:
+            self._download(j, opts)
+        except (Cancelled, Paused):
+            raise
+        except Exception:
+            # Browser cookies can force yt-dlp onto a client that some
+            # videos reject (e.g. embed-restricted ones), so a download
+            # that fails with cookies configured gets exactly one retry
+            # without them. No cookies configured -> no retry.
+            if "cookiefile" not in opts and "cookiesfrombrowser" not in opts:
+                raise
+            retry_opts = {k: v for k, v in opts.items()
+                          if k not in ("cookiefile", "cookiesfrombrowser")}
+            j.pct, j.speed, j.eta = 0.0, 0, None
+            self._download(j, retry_opts)
+        j.state, j.pct, j.eta = "processing", 100.0, 0
+
+    def _download(self, j, opts):
+        with yt_dlp.YoutubeDL(opts) as y:
             info = y.extract_info(j.url, download=True)
             if info and "entries" in info:
                 info = info["entries"][0]
@@ -623,7 +642,6 @@ class Manager:
                 j.file = p
                 if os.path.exists(p):
                     j.size = os.path.getsize(p)
-        j.state, j.pct, j.eta = "processing", 100.0, 0
 
     # ---- control
     def snapshot(self):

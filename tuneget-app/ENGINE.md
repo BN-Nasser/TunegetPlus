@@ -40,6 +40,9 @@ tuneget get URL [URL...] -y --json-events \
   {"event":"finished","jobs":[ ...same job objects... ]}
 ```
 Exit code 0 = everything downloaded, 2 = some failed, 1 = nothing queued.
+If a download with cookies configured fails, the engine retries it exactly
+once without cookies (cookies can force a client some videos reject); the
+event contract above is unchanged.
 Already-downloaded items are skipped unless `--again`; unfinished queue items
 persist across restarts (`~/.tuneget/tuneget.db`, override with `TUNEGET_HOME`).
 
