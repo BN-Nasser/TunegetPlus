@@ -1,3 +1,15 @@
+tunegetplus (1.7.3) noble; urgency=medium
+
+  * ffprobe is optional and no longer installed by default (no feature
+    needs it); managed install extracts ffmpeg only, halving the
+    installed size (Linux x64 ~181 MB instead of ~361 MB). Existing
+    ffprobe copies are still paired; add/remove a managed one in
+    Settings or with `tg deps install ffprobe`.
+  * Honest Snap dependency sizes and isolation note in the first-run
+    dialog, README and store listing.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Fri, 25 Dec 2026 14:00:00 +0200
+
 tunegetplus (1.7.2) noble; urgency=medium
 
   * Fix Snap icon launch: desktop Exec is exactly "tuneget" (the app

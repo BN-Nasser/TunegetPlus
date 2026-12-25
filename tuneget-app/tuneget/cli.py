@@ -173,7 +173,8 @@ def build_parser():
     dp.add_argument("action", nargs="?", default="status",
                     choices=["status", "install", "update", "check"])
     dp.add_argument("target", nargs="?", default=None,
-                    choices=["ffmpeg", "yt-dlp", "spotdl", "rich", "all"],
+                    choices=["ffmpeg", "ffprobe", "yt-dlp", "spotdl",
+                             "rich", "all"],
                     help="install/update only this dependency")
     dp.add_argument("--yes", action="store_true",
                     help="consent to the download (for scripts)")
@@ -370,22 +371,33 @@ def dl_opts_from(a):
 
 
 def _deps_offer_text(st):
-    offer = (st.get("ffmpeg") or {}).get("install_offer") or {}
+    ff = st.get("ffmpeg") or {}
+    offer = ff.get("install_offer") or {}
     size = round((offer.get("size") or 0) / 1e6)
+    snap = ("  Snap note: the Snap sandbox cannot run your system "
+            "ffmpeg/yt-dlp, so Tuneget installs its own verified copies "
+            "in the Snap user data folder (outside Snap, existing "
+            "copies are reused).\n" if ff.get("snap") else
+            "  Existing current copies on this computer are reused, "
+            "never downloaded again.\n")
     return ("ffmpeg is not installed. Tuneget does not bundle it (to stay "
             "small); it can install a verified copy for your user only -- "
-            "no admin/sudo.\n"
-            "  Download: ~%d MB from %s (SHA-256 checked; ~%d MB "
+            "no admin/sudo, one time, then kept up to date "
+            "automatically.\n"
+            "  ffmpeg: ~%d MB download from %s (SHA-256 checked; ~%d MB "
+            "installed, ffmpeg only -- ffprobe is optional and not "
             "installed)\n"
             "  Installs to: %s\n"
             "  yt-dlp (~3 MB) and rich (~2 MB) from PyPI are installed "
-            "for your user too and kept current; spotdl is asked "
-            "separately on first Spotify use.\n"
+            "for your user too; spotdl is asked separately on first "
+            "Spotify use.\n"
+            "%s"
             "Without ffmpeg, downloads still work with a pre-merged "
             "format / original audio." % (size, offer.get("source", ""),
                                           round((offer.get(
                                               "installed_size") or 0) / 1e6),
-                                          offer.get("dest", st.get("root"))))
+                                          offer.get("dest", st.get("root")),
+                                          snap))
 
 
 def _refresh_ffmpeg():
@@ -588,9 +600,16 @@ def cmd_deps(a, lang="en"):
         else:
             print("  ✗ yt-dlp missing (not bundled) — "
                   "`tg deps install` adds it (~3 MB from PyPI)")
-        if ff.get("ffprobe_missing"):
-            print("  ! ffprobe missing — `tg deps install` adds the "
-                  "managed pair; your ffmpeg stays in use")
+        if ff.get("ffprobe"):
+            print("  ✓ ffprobe (optional) %s" % ff["ffprobe"])
+            if ff.get("ffprobe_managed"):
+                print("    managed copy, ~%d MB — `tg deps install "
+                      "ffprobe` is not needed; remove it any time in "
+                      "Settings > Dependencies to free the space"
+                      % round((ff.get("ffprobe_size") or 0) / 1e6))
+        else:
+            print("  ○ ffprobe not installed (optional — no feature "
+                  "needs it; `tg deps install ffprobe` adds it)")
         if ff.get("pending_version"):
             print("  … ffmpeg %s downloaded in the background; "
                   "activates when idle / next start"
@@ -703,6 +722,13 @@ def cmd_deps(a, lang="en"):
             deps.install_ffmpeg()
             _refresh_ffmpeg()
             print("✓ ffmpeg ready: %s" % core.FFMPEG_PATH)
+            return 0
+        if action == "install" and target == "ffprobe":
+            r = deps.install_ffprobe()
+            _refresh_ffmpeg()
+            print("✓ ffprobe ready: %s%s" % (
+                r.get("path"),
+                " (existing copy reused)" if r.get("skipped") else ""))
             return 0
         if action == "install":
             deps.install_all(include_spotdl=(target == "all"))

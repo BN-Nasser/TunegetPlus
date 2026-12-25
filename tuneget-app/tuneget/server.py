@@ -129,6 +129,10 @@ class H(BaseHTTPRequestHandler):
                             deps.install_rich(background=True)
                         elif what == ["yt-dlp"]:
                             deps.install_yt_dlp(background=True)
+                        elif what == ["ffprobe"]:
+                            deps.install_ffprobe(background=True)
+                        elif what == ["remove-ffprobe"]:
+                            deps.remove_managed_ffprobe()
                         else:
                             deps.install_all(
                                 busy=busy, background=True,

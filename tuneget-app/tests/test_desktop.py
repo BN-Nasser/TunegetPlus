@@ -96,7 +96,7 @@ class TestSnapPortalFix(unittest.TestCase):
              / "snap" / "snapcraft.yaml").read_text()
         self.assertIn("- network-status", y)
         self.assertIn("GIO_USE_PROXY_RESOLVER: dummy", y)
-        self.assertIn('version: "1.7.2"', y)
+        self.assertIn('version: "1.7.3"', y)
         self.assertIn("GIO_USE_PROXY_RESOLVER: dummy", y)
 
     def test_snap_shrink_cleanup_and_xz(self):

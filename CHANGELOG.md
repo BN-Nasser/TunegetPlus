@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.7.3 — 2026-12-25 (smaller dependency install, honest Snap sizes)
+- ffprobe is optional and no longer installed by default. Audit: no
+  Tuneget feature used it — merging, mp3/m4a/opus, chapters (embed and
+  split), subtitles/metadata embedding, SponsorBlock and Spotify run
+  on ffmpeg alone, and the self test now reads chapters back with
+  ffmpeg itself. The managed install extracts ffmpeg only, so the
+  installed size halves: measured on the pinned archives (SHA-256
+  verified) Linux x64 ~65 MB download / ~181 MB installed (was
+  ~361 MB for the pair), Linux arm64 ~55 / ~137 MB, Windows x64
+  ~206 / ~173 MB, Windows arm64 ~147 / ~101 MB. The download archive
+  is unchanged (it is the verified upstream build; the binary is
+  already stripped, so there is no further shrink without dropping
+  codecs). A missing ffprobe never prompts or downloads anything; an
+  existing ffprobe is still paired automatically, a managed one can be
+  added explicitly (`tg deps install ffprobe` / Settings) and survives
+  updates, and a managed copy left by older versions can be removed in
+  Settings to free ~180 MB. Rollback copies keep ffmpeg only.
+- Honest first-run dialog and docs: inside Snap the sandbox cannot run
+  host copies such as /usr/bin/ffmpeg, so verified copies are installed
+  in the Snap user data folder; outside Snap existing copies are
+  reused. The dialog now shows per-item and total one-time download
+  sizes, the exact installed size and folder, and that ffprobe is not
+  installed. README, store listing and DEPENDENCIES.md no longer claim
+  host-copy reuse inside Snap.
+- No feature removed. Icon, external heavy libraries, own desktop
+  window, blank-window fix (network-status plug, dummy GIO proxy
+  resolver, no_proxy) and icon-launch fix (Exec=tuneget) unchanged.
+
 ## 1.7.2 — 2026-12-25 (icon launch fix)
 - Clicking the Tuneget icon did nothing while `tuneget.tg` worked.
   Root cause: the Snap desktop file said `Exec=tuneget ui`; snapd

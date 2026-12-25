@@ -23,7 +23,7 @@ Paste links, preview exactly what will be fetched (thumbnails included), pick qu
 
 ## Install
 
-Tuneget stays **small**: **nothing heavy is bundled** — not ffmpeg, not yt-dlp, not spotdl, not rich. If you already have current copies, Tuneget reuses them and downloads nothing again. Otherwise, on first use it asks, then installs verified copies for your user (no admin) and keeps them up to date automatically in the background — never blocking the app or a running download. spotdl is asked separately on first Spotify use. Without ffmpeg, downloads still work with a pre-merged format / original audio. Details: [docs/DEPENDENCIES.md](tuneget-app/docs/DEPENDENCIES.md). Python 3.11+ is needed for every route except the ready-made executable.
+Tuneget stays **small**: **nothing heavy is bundled** — not ffmpeg, not yt-dlp, not spotdl, not rich. Outside Snap (.deb / pip / source / .exe), if you already have current copies, Tuneget reuses them and downloads nothing again. Inside Snap, the sandbox cannot run host copies such as `/usr/bin/ffmpeg`, so Tuneget asks on first use, then installs verified copies for your user in the Snap user data folder (no admin) and keeps them up to date automatically in the background — never blocking the app or a running download. First setup on Linux x64 is a one-time ~70 MB download (ffmpeg ~65 MB + yt-dlp ~3 MB + rich ~2 MB); everything installs to ~199 MB (ffmpeg ~181 MB, ffmpeg only, since ffprobe is optional and no feature needs it). spotdl is asked separately on first Spotify use. Without ffmpeg, downloads still work with a pre-merged format / original audio. Details: [docs/DEPENDENCIES.md](tuneget-app/docs/DEPENDENCIES.md). Python 3.11+ is needed for every route except the ready-made executable.
 
 ### A. Windows or Linux program (no Python)
 Open the **Releases** page and download `tuneget.exe` (Windows) or `tuneget` (Linux), built by GitHub Actions.
@@ -39,7 +39,7 @@ Download the code as ZIP, unpack, open `tuneget-app`, then `run.bat` (Windows), 
 
 `tuneget ui` opens Tuneget in its own desktop window (icon + title, no browser tab). Prefer the browser? `tuneget ui --browser`.
 
-Prefer a system ffmpeg instead? Windows `winget install ffmpeg` · macOS `brew install ffmpeg` · Debian/Ubuntu `sudo apt install ffmpeg` — Tuneget finds it automatically. Manage dependencies any time with `tg deps` or Settings → Dependencies; turn automatic updates off there or with `tg deps --no-auto-update`.
+Prefer a system ffmpeg instead? Windows `winget install ffmpeg` · macOS `brew install ffmpeg` · Debian/Ubuntu `sudo apt install ffmpeg` — outside Snap, Tuneget finds and reuses it automatically (inside Snap the sandbox cannot run it). Manage dependencies any time with `tg deps` or Settings → Dependencies; turn automatic updates off there or with `tg deps --no-auto-update`.
 
 ## Check it works on your machine
 ```

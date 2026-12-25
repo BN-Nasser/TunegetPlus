@@ -3,8 +3,15 @@ not inside the Tuneget package.
 
 Why this exists
 ---------------
-Mohamed's rule: the program stays small. ffmpeg/ffprobe (a ~65 MB download on
-Linux, ~206 MB on Windows) must NOT be bundled into the Snap / .deb / .exe.
+Mohamed's rule: the program stays small. ffmpeg (a ~65 MB download on
+Linux x64, ~206 MB on Windows x64; ~181 MB / ~173 MB installed) must NOT
+be bundled into the Snap / .deb / .exe. ffprobe is optional since 1.7.3:
+no Tuneget feature needs it (merging, mp3, chapters, subtitles and
+Spotify all run on ffmpeg alone; the self test reads chapters back with
+ffmpeg itself), so the managed install extracts ffmpeg ONLY -- half the
+installed size of the old ffmpeg+ffprobe pair. An ffprobe that already
+exists is still paired and used; a managed one is added only when the
+user explicitly asks (Settings / ``tg deps install ffprobe``).
 On first need Tuneget asks the user, then installs a verified copy into the
 user's own data folder and connects to it. After that first consent the copy
 is kept up to date automatically (checked at most once a day, in the
@@ -13,23 +20,28 @@ one proves it runs).
 
 What is managed here
 --------------------
-* ffmpeg + ffprobe -- NOT bundled anywhere. An existing usable copy is
-  always reused and never downloaded again: ``TUNEGET_FFMPEG`` env and a
-  path the user picked in Settings win outright; otherwise the managed
-  copy, ``PATH`` and well-known install locations are all probed and the
+* ffmpeg -- NOT bundled anywhere. An existing usable copy is always
+  reused and never downloaded again: ``TUNEGET_FFMPEG`` env and a path
+  the user picked in Settings win outright; otherwise the managed copy,
+  ``PATH`` and well-known install locations are all probed and the
   newest runnable version wins (ties prefer the system copy). A download
-  happens only when nothing runnable exists, ffprobe is missing
-  everywhere, or the existing copy is genuinely old (pre-6.0 release, or
-  an FFmpeg-Builds autobuild older than the latest) -- and then only
-  after consent / with auto-update enabled. A working copy whose version
-  cannot be parsed is used as-is, never force-replaced.
+  happens only when nothing runnable exists or the existing copy is
+  genuinely old (pre-6.0 release, or an FFmpeg-Builds autobuild older
+  than the latest) -- and then only after consent / with auto-update
+  enabled. A missing ffprobe NEVER triggers a download (1.7.3). A
+  working copy whose version cannot be parsed is used as-is, never
+  force-replaced.
   A candidate only counts if ``-version`` actually runs (a binary that
   exists but cannot load its libraries is exactly how the Snap 1.4.0
   "merging of multiple formats but ffmpeg is not installed" bug happened).
-  Note on Snap: strict confinement cannot reliably execute the *host's*
-  ffmpeg, so under Snap the managed copy lives in the Snap user data folder
-  (``$SNAP_USER_DATA/deps``) -- installed after the user's consent, still
-  not part of the snap package itself.
+  Note on Snap: strict confinement cannot execute the *host's* ffmpeg
+  (``/usr/bin/ffmpeg`` on the host is outside the sandbox; system-files
+  grants read/write, not execute, and AppArmor blocks executing host
+  binaries), so inside the Snap an existing system ffmpeg/yt-dlp/spotdl/
+  rich cannot be reused and the managed copy lives in the Snap user
+  data folder (``$SNAP_USER_DATA/deps``) -- installed after the user's
+  consent, still not part of the snap package itself. Outside Snap
+  (.deb / pip / source / .exe) existing copies ARE reused as above.
 * yt-dlp -- NOT bundled since 1.7.0 (the old ~10 MB baseline is gone;
   Mohamed: nothing bundled, keep the program small). An existing system
   yt-dlp (pip/pipx/apt/Homebrew package, or the ``yt-dlp`` command) that
@@ -93,22 +105,26 @@ _FFMPEG_BASE = ("https://github.com/yt-dlp/FFmpeg-Builds/releases/download/"
 PINNED_FFMPEG = {
     "linux-x64": {
         "file": "ffmpeg-N-130654-g60d0ee1d1e-linux64-gpl.tar.xz",
-        "size": 65044916, "installed_size": 345000000,
+        "size": 65044916, "installed_size": 180711152,
+        "ffprobe_size": 180469424,
         "sha256": "655fedb21033f96b41ba31fbb8f94292cfeedc5ba0a0eda06029b6f60b58f9fe",
     },
     "linux-arm64": {
         "file": "ffmpeg-N-130654-g60d0ee1d1e-linuxarm64-gpl.tar.xz",
-        "size": 54852496, "installed_size": 300000000,
+        "size": 54852496, "installed_size": 137375976,
+        "ffprobe_size": 137113832,
         "sha256": "e1686797031e1303d123a9c7577b8120ca9c87772ee72977fadd54763029f19a",
     },
     "win-x64": {
         "file": "ffmpeg-N-130654-g60d0ee1d1e-win64-gpl.zip",
-        "size": 206393819, "installed_size": 350000000,
+        "size": 206393819, "installed_size": 173365760,
+        "ffprobe_size": 173147136,
         "sha256": "fb42ab1220387c6368cc549ace29d9750ba40540e151a731e1a90d0e45b14a8b",
     },
     "win-arm64": {
         "file": "ffmpeg-N-130654-g60d0ee1d1e-winarm64-gpl.zip",
-        "size": 146598633, "installed_size": 300000000,
+        "size": 146598633, "installed_size": 101098496,
+        "ffprobe_size": 100918272,
         "sha256": "4c7297675e3a835f3c343a4f7f1c0871e5027a2cbe553a98ce5c0c0454253569",
     },
 }
@@ -430,6 +446,8 @@ def ffmpeg_install_offer():
         return None
     return {"url": _FFMPEG_BASE + pin["file"], "file": pin["file"],
             "size": pin["size"], "installed_size": pin.get("installed_size"),
+            "ffprobe_installed_size": pin.get("ffprobe_size"),
+            "includes_ffprobe": False,
             "sha256": pin["sha256"], "tag": _FFMPEG_TAG,
             "source": FFMPEG_SOURCE_NAME, "dest": managed_ffmpeg_dir(),
             "platform": key}
@@ -499,11 +517,13 @@ def _safe_member_name(name):
     return "/".join(parts)
 
 
-def extract_ffmpeg_archive(archive, dest_bin):
-    """Extract ONLY bin/ffmpeg(.exe) and bin/ffprobe(.exe) from a
-    yt-dlp/FFmpeg-Builds tar.xz/zip. Everything else (ffplay, docs, ...)
-    is ignored; traversal/symlink members are refused."""
-    wanted = {_exe("ffmpeg"), _exe("ffprobe")}
+def extract_ffmpeg_archive(archive, dest_bin, members=("ffmpeg",)):
+    """Extract ONLY the requested bin/ members (ffmpeg by default since
+    1.7.3 -- ffprobe is optional and halves the installed size when
+    left out) from a yt-dlp/FFmpeg-Builds tar.xz/zip. Everything else
+    (ffplay, docs, ...) is ignored; traversal/symlink members are
+    refused. ``members=("ffprobe",)`` is the explicit on-demand path."""
+    wanted = {_exe(m) for m in members}
     os.makedirs(dest_bin, exist_ok=True)
     found = {}
     if archive.endswith(".zip"):
@@ -585,6 +605,12 @@ def _swap_in_ffmpeg(staging, offer, version):
     root = os.path.join(deps_root(), "ffmpeg")
     current = os.path.join(root, "current")
     previous = os.path.join(root, "previous")
+    # An ffprobe the user explicitly asked for (1.7.3+) survives the
+    # swap; a legacy forced-pair ffprobe does not -- that is the shrink.
+    explicit_probe = bool(load_state().get("ffprobe_optional"))
+    old_probe = os.path.join(current, "bin", _exe("ffprobe"))
+    keep_probe = old_probe if explicit_probe and \
+        os.path.isfile(old_probe) else None
     shutil.rmtree(previous, ignore_errors=True)
     had_current = os.path.isdir(current)
     if had_current:
@@ -599,6 +625,14 @@ def _swap_in_ffmpeg(staging, offer, version):
         if had_current and os.path.isdir(previous):
             os.replace(previous, current)  # rollback
         raise
+    if keep_probe:
+        dest = os.path.join(current, "bin", _exe("ffprobe"))
+        if not os.path.isfile(dest):
+            shutil.copy2(keep_probe, dest)
+    else:
+        # Rollback keeps ffmpeg only: the previous pair's ffprobe would
+        # silently keep half the old size on disk forever.
+        _silent_remove(os.path.join(previous, "bin", _exe("ffprobe")))
     _update_state(consent=True, declined_at=None, pending_ffmpeg=None,
                   ffmpeg={"version": version, "tag": offer.get("tag"),
                           "file": offer.get("file"),
@@ -681,12 +715,12 @@ def install_ffmpeg(offer=None, opener=None, busy=None, background=False):
                                           background=background))
         _set_state("installing", "ffmpeg", 99, "Verifying and installing…",
                    background=background)
+        # ffmpeg ONLY (1.7.3): ffprobe is optional, extracting it would
+        # double the installed size for no feature.
         extract_ffmpeg_archive(archive, os.path.join(staging, "bin"))
         version = probe_binary(os.path.join(staging, "bin", _exe("ffmpeg")),
                                "ffmpeg")
-        probe_v = probe_binary(os.path.join(staging, "bin", _exe("ffprobe")),
-                               "ffprobe")
-        if not version or not probe_v:
+        if not version:
             raise DepsError("Downloaded ffmpeg does not run on this "
                             "computer; keeping the previous copy.")
         if busy and busy():
@@ -715,6 +749,82 @@ def install_ffmpeg(offer=None, opener=None, busy=None, background=False):
     _set_state("done", "ffmpeg", 100, "ffmpeg %s installed." % version,
                background=background)
     return resolve_ffmpeg()
+
+
+def install_ffprobe(offer=None, opener=None, background=False):
+    """Explicit on-demand ffprobe (1.7.3): only when the user asks.
+
+    No Tuneget feature needs ffprobe, so it is never installed by
+    consent/auto-update. This downloads the same verified archive and
+    extracts ONLY ffprobe into the managed bin folder, where it pairs
+    with the resolved ffmpeg and survives managed ffmpeg updates.
+    An ffprobe that already exists anywhere is reused, not duplicated."""
+    resolved = resolve_ffmpeg()
+    if resolved and resolved["ffprobe"]:
+        return {"path": resolved["ffprobe"], "skipped": "already-present"}
+    offer = offer or ffmpeg_install_offer()
+    if not offer:
+        raise DepsError(
+            "No managed ffprobe build for %s. Install ffmpeg with your "
+            "system package manager and Tuneget will pair its ffprobe."
+            % platform_key())
+    root = os.path.join(deps_root(), "ffmpeg")
+    downloads = os.path.join(deps_root(), "downloads")
+    os.makedirs(root, exist_ok=True)
+    archive = os.path.join(downloads, offer["file"])
+    staging = os.path.join(root, ".staging-probe-%d" % os.getpid())
+    shutil.rmtree(staging, ignore_errors=True)
+    _set_state("downloading", "ffprobe", 0,
+               "Downloading ffprobe (~%d MB archive) from %s"
+               % (round(offer["size"] / 1e6), offer["source"]),
+               background=background, size=offer.get("size"))
+    try:
+        download_verified(
+            offer["url"], archive, offer["sha256"], offer["size"],
+            opener=opener,
+            progress=lambda p: _set_state("downloading", "ffprobe", p,
+                                          STATE["message"],
+                                          background=background))
+        extract_ffmpeg_archive(archive, os.path.join(staging, "bin"),
+                               members=("ffprobe",))
+        src = os.path.join(staging, "bin", _exe("ffprobe"))
+        version = probe_binary(src, "ffprobe")
+        if not version:
+            raise DepsError("Downloaded ffprobe does not run on this "
+                            "computer; nothing was installed.")
+        dest_dir = managed_ffmpeg_dir()
+        os.makedirs(dest_dir, exist_ok=True)
+        dest = os.path.join(dest_dir, _exe("ffprobe"))
+        os.replace(src, dest)
+    except Exception as e:
+        _set_state("error", "ffprobe", 0, "", str(e),
+                   background=background)
+        raise DepsError(str(e)) if not isinstance(e, DepsError) else e
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+        _silent_remove(archive)
+    _update_state(ffprobe_optional=True)
+    _set_state("done", "ffprobe", 100, "ffprobe %s installed." % version,
+               background=background)
+    return {"path": dest, "version": version, "source": "managed"}
+
+
+def remove_managed_ffprobe():
+    """Delete Tuneget's own managed ffprobe (current + rollback copy),
+    freeing its space. A system/custom ffprobe is never touched.
+    Returns bytes freed. Every feature keeps working on ffmpeg alone."""
+    freed = 0
+    for sub in ("current", "previous", "pending"):
+        p = os.path.join(deps_root(), "ffmpeg", sub, "bin",
+                         _exe("ffprobe"))
+        try:
+            freed += os.path.getsize(p)
+            os.remove(p)
+        except OSError:
+            pass
+    _update_state(ffprobe_optional=False)
+    _probe_cache.clear()
+    return freed
 
 
 def yt_dlp_latest(opener=None):
@@ -954,9 +1064,9 @@ def install_all(opener=None, busy=None, background=False,
                 include_spotdl=False):
     """Consent action. Downloads ONLY what is missing or genuinely old:
     an existing current ffmpeg / yt-dlp is reused as-is (zero download),
-    a missing ffprobe or a pre-6.0 / stale-autobuild ffmpeg gets the
-    managed pair, and yt-dlp is fetched only when every existing copy
-    is older than the newest wheel."""
+    a pre-6.0 / stale-autobuild ffmpeg gets a managed copy (ffmpeg
+    only, never ffprobe), and yt-dlp is fetched only when every
+    existing copy is older than the newest wheel."""
     if not _op_lock.acquire(blocking=False):
         return {"skipped": "already-running"}
     try:
@@ -966,11 +1076,9 @@ def install_all(opener=None, busy=None, background=False,
         pend = pending_ffmpeg()
         if pend:
             result["ffmpeg"] = dict(resolved or {}, pending=pend)
-        elif not resolved or not resolved["ffprobe"]:
-            # Missing entirely, or ffmpeg exists but no ffprobe anywhere:
-            # the managed archive is the verified source for the pair.
-            # An existing newer ffmpeg still wins resolution afterwards;
-            # the managed ffprobe pairs with it.
+        elif not resolved:
+            # No runnable ffmpeg anywhere. (A missing ffprobe alone
+            # never downloads anything -- it is optional since 1.7.3.)
             result["ffmpeg"] = install_ffmpeg(opener=opener, busy=busy,
                                               background=background)
         elif ffmpeg_update_needed(resolved["version"]) or \
@@ -1095,9 +1203,7 @@ def check_updates(opener=None, background=False):
                 else:
                     available = latest["tag"] != installed_tag
                 reason = "managed copy" if available else "up to date"
-            elif not resolved["ffprobe"]:
-                available, reason = True, "ffprobe missing"
-            else:
+            else:  # ffprobe is optional: never an update reason
                 available = ffmpeg_update_needed(resolved["version"],
                                                  latest)
                 reason = ("existing copy is old" if available
@@ -1292,12 +1398,11 @@ def status(bundled_yt_dlp=None, spotdl_version=None):
     st = load_state()
     resolved = resolve_ffmpeg()
     pend = pending_ffmpeg()
-    # Offer a download only when something is actually missing: no
-    # runnable ffmpeg, or ffmpeg without any ffprobe. A current
-    # existing copy gets no offer and no prompt.
+    # Offer a download only when ffmpeg itself is missing. A current
+    # existing copy -- with or without ffprobe -- gets no offer and no
+    # prompt (ffprobe is optional since 1.7.3).
     offer = (ffmpeg_install_offer()
-             if (not resolved or not resolved["ffprobe"]) and not pend
-             else None)
+             if not resolved and not pend else None)
     ext = external_yt_dlp()
     eff = effective_yt_dlp(bundled_yt_dlp)
     sp = resolve_spotdl()
@@ -1312,8 +1417,8 @@ def status(bundled_yt_dlp=None, spotdl_version=None):
         "last_check": st.get("last_check"),
         "last_check_result": st.get("last_check_result"),
         "install_state": dict(STATE),
-        # First-run prompt only when ffmpeg/ffprobe or yt-dlp is
-        # missing and the user has not declined. An existing working
+        # First-run prompt only when ffmpeg or yt-dlp is missing and
+        # the user has not declined. An existing working
         # copy never prompts. spotdl has its own first-Spotify-use
         # consent (spotdl.needs_consent) so YouTube-only users are
         # never asked to download it.
@@ -1325,6 +1430,15 @@ def status(bundled_yt_dlp=None, spotdl_version=None):
             "path": resolved["path"] if resolved else None,
             "ffprobe": resolved["ffprobe"] if resolved else None,
             "ffprobe_missing": bool(resolved and not resolved["ffprobe"]),
+            "ffprobe_optional": True,
+            "ffprobe_managed": bool(
+                resolved and resolved["ffprobe"] and os.path.abspath(
+                    resolved["ffprobe"]).startswith(
+                        os.path.abspath(managed_ffmpeg_dir()) + os.sep)),
+            "ffprobe_size": (os.path.getsize(resolved["ffprobe"])
+                             if resolved and resolved["ffprobe"]
+                             and os.path.isfile(resolved["ffprobe"])
+                             else None),
             "version": resolved["version"] if resolved else None,
             "source": resolved["source"] if resolved else None,
             "managed": bool(resolved and resolved["source"] == "managed"),
@@ -1334,7 +1448,10 @@ def status(bundled_yt_dlp=None, spotdl_version=None):
                             if platform_key().startswith("darwin")
                             else "sudo apt install ffmpeg · "
                                  "winget install ffmpeg"),
-            "snap_note": bool(os.environ.get("SNAP_USER_DATA")),
+            "snap_note": bool(os.environ.get("SNAP_USER_DATA")
+                              or os.environ.get("SNAP")),
+            "snap": bool(os.environ.get("SNAP_USER_DATA")
+                         or os.environ.get("SNAP")),
         },
         "yt_dlp": {
             "bundled_version": None,

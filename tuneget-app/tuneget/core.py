@@ -272,7 +272,7 @@ def diagnostics():
          "yt_dlp_source": deps.effective_yt_dlp()["source"],
          "ffmpeg": HAS_FFMPEG, "ffmpeg_path": FFMPEG_PATH,
          "ffmpeg_version": FFMPEG_VERSION, "ffmpeg_source": FFMPEG_SOURCE,
-         "ffprobe_path": FFPROBE_PATH,
+         "ffprobe_path": FFPROBE_PATH, "ffprobe_optional": True,
          "node": bool(shutil.which("node")),
          "nvenc": False, "vaapi": False, "spotdl": spotdl_v}
     if d["ffmpeg"]:

@@ -42,10 +42,14 @@ def _opts(d, **kw):
     return o
 
 
-def _ffprobe_chapters(path):
-    out = subprocess.run([core.FFPROBE_PATH or "ffprobe", "-v", "error", "-show_chapters", "-of", "csv", path],
-                         capture_output=True, text=True, timeout=30).stdout
-    return len([l for l in out.splitlines() if l.startswith("chapter")])
+def _count_chapters(path):
+    """Read chapters back with ffmpeg alone (ffprobe is optional since
+    1.7.3 and is not installed by default): `ffmpeg -i` lists them."""
+    r = subprocess.run([core.FFMPEG_PATH, "-hide_banner", "-i", path],
+                       capture_output=True, text=True, timeout=30)
+    out = (r.stdout or "") + (r.stderr or "")
+    return len([l for l in out.splitlines()
+                if l.strip().startswith("Chapter #")])
 
 
 def t_video(d):
@@ -98,13 +102,13 @@ def t_subs(d):
 
 
 def t_chapters(d):
-    if not (core.HAS_FFMPEG and core.FFPROBE_PATH):
-        raise RuntimeError("ffmpeg/ffprobe not found or not runnable")
+    if not core.HAS_FFMPEG:
+        raise RuntimeError("ffmpeg not found or not runnable")
     src, out, meta = (os.path.join(d, n) for n in ("c_src.mp4", "c_out.mp4", "c.ffmeta"))
     subprocess.run([core.FFMPEG_PATH, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=d=4:s=160x90:r=10", src], check=True, timeout=60)
     open(meta, "w").write(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=One\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=4000\ntitle=Two\n")
     subprocess.run([core.FFMPEG_PATH, "-y", "-v", "error", "-i", src, "-i", meta, "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", out], check=True, timeout=60)
-    n = _ffprobe_chapters(out)
+    n = _count_chapters(out)
     assert n == 2, "chapters found: %d (expected 2)" % n
     return "chapter markers written and read back (2 of 2). No internet needed."
 

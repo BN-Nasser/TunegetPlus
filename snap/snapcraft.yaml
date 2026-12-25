@@ -1,6 +1,6 @@
 name: tuneget
 base: core24
-version: "1.7.2"
+version: "1.7.3"
 summary: Download YouTube & Spotify — preview, pick quality, done
 description: |
   Tuneget+ downloads YouTube videos and playlists and Spotify playlists
@@ -19,10 +19,13 @@ description: |
   doctor` checks your setup. Arabic labels with `--lang ar`.
 
   Small by design: ffmpeg, yt-dlp, spotdl and rich are NOT bundled in
-  this snap. Existing copies on your computer are reused and never
-  downloaded again. Otherwise, on first use Tuneget asks, then installs
-  verified copies for your user (in the snap's user data folder, no
-  admin) and keeps them up to date automatically in the background.
+  this snap. Inside Snap, the sandbox cannot run host copies such as
+  /usr/bin/ffmpeg, so on first use Tuneget asks, then installs verified
+  copies for your user (in the snap's user data folder, no admin):
+  one time, about 70 MB to download on amd64, ffmpeg installed at
+  about 181 MB (ffmpeg only; ffprobe is optional). Copies are kept up
+  to date automatically in the background. Outside Snap, existing
+  current copies are reused instead.
   Without ffmpeg, downloads use a pre-merged format. Manage everything
   any time: `tuneget.tg deps` or Settings > Dependencies.
 

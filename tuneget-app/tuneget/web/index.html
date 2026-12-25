@@ -182,6 +182,7 @@ table.fmt tr:hover td{background:var(--panel2)}
 .deprow b{display:block}.deprow small{color:var(--mut);display:block;overflow-wrap:anywhere}
 .depdot{width:9px;height:9px;border-radius:50%;background:var(--err);margin-top:6px;flex:none}
 .depdot.y{background:var(--ok)}
+.depdot.o{background:var(--faint)}
 .strow{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .strow:last-child{border-bottom:0}
 .strow .tag{font-weight:700;width:52px;flex:none}
@@ -191,6 +192,13 @@ table.fmt tr:hover td{background:var(--panel2)}
 .modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:50;padding:18px}
 .modal.on{display:grid}
 .modal .box{background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:22px;width:min(560px,100%);max-height:86vh;overflow:auto}
+.depsizes{border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;margin:12px 0}
+.depsizes .r{display:flex;gap:12px;align-items:baseline;padding:9px 12px;background:var(--panel2)}
+.depsizes .r+.r{border-top:1px solid var(--line)}
+.depsizes .r b{min-width:74px}
+.depsizes .r span{color:var(--mut);font-size:13px}
+.depsizes .r .n{margin-left:auto;color:var(--tx);font-weight:650;white-space:nowrap}
+.snapnote{border:1px solid var(--acc);background:var(--acc-soft);border-radius:var(--r-sm);padding:10px 12px;color:var(--tx);font-size:13.5px;margin:12px 0}
 @media(max-width:820px){
   .shell{grid-template-columns:1fr}
   .rail{flex-direction:row;align-items:center;height:auto;position:static;border-right:0;border-bottom:1px solid var(--line);padding:12px;overflow-x:auto}
@@ -714,7 +722,7 @@ document.addEventListener('keydown',e=>{
 /* ---------- external dependencies ---------- */
 let DEPS=null,depsTimer=null,depsLastState='';
 function depRow(ok,title,detail){
- return `<div class="deprow"><span class="depdot ${ok?'y':''}"></span>
+ return `<div class="deprow"><span class="depdot ${ok===2?'o':ok?'y':''}"></span>
   <div class="grow"><b>${esc(title)}</b><small>${esc(detail)}</small></div></div>`;
 }
 function depsHTML(d){
@@ -728,7 +736,9 @@ function depsHTML(d){
    'system':'Not bundled. Your existing system copy — reused as-is, never downloaded again.'}[yd.effective_source]||'';
  h+=depRow(!!yd.found,'yt-dlp '+(yd.effective_version||'missing'),
    yd.found?ydSrc:'Not bundled and not installed yet — “Install / update dependencies” adds it for your user (~3 MB from PyPI, SHA-256 checked). YouTube needs it.');
- if(ff.ffprobe_missing)h+=`<p class="hint">ffprobe is missing — “Install / update” adds the verified managed pair in the background; your existing ffmpeg stays in use.</p>`;
+ h+=depRow(ff.ffprobe?true:2,'ffprobe (optional)',ff.ffprobe?`${ff.ffprobe}${ff.ffprobe_size?' · ~'+Math.round(ff.ffprobe_size/1e6)+' MB':''} — no feature needs it; an existing copy is paired automatically.`:'Not installed — no feature needs it (merging, mp3, chapters and Spotify run on ffmpeg alone), so Tuneget does not download it. Add it only if you want it.');
+ if(ff.ffprobe&&ff.ffprobe_managed)h+=`<div class="row"><button class="btn small" onclick="depsInstallWhat('remove-ffprobe')">Remove managed ffprobe${ff.ffprobe_size?' — free ~'+Math.round(ff.ffprobe_size/1e6)+' MB':''}</button></div>`;
+ if(ff.found&&!ff.ffprobe)h+=`<div class="row"><button class="btn small" onclick="depsInstallWhat('ffprobe')">Add ffprobe (optional)</button></div>`;
  if(ff.pending_version)h+=`<p class="hint">ffmpeg ${esc(ff.pending_version)} is downloaded and ready — it activates when the current download finishes.</p>`;
  h+=depRow(!!sp.found,'spotdl '+(sp.version||'missing'),
    sp.found?`${sp.note} ${sp.path||''}`
@@ -737,7 +747,7 @@ function depsHTML(d){
  const rc=d.rich||{};
  h+=depRow(!!rc.found,'rich '+(rc.version||'missing'),rc.note||'');
  if(!rc.found)h+=`<div class="row"><button class="btn" onclick="depsInstallWhat('rich')">Install rich (terminal dashboard)</button></div>`;
- h+=`<p class="hint">Folder: <span class="mono">${esc(d.root)}</span> · Auto-update ${d.auto_update?'on':'off'} · Last check: ${d.last_check?new Date(d.last_check*1000).toLocaleString():'never'}${d.ffmpeg.snap_note?' · Snap note: strict confinement cannot reliably use the host ffmpeg, so the managed copy lives in the Snap user data folder — still outside the snap package.':''}</p>`;
+ h+=`<p class="hint">Folder: <span class="mono">${esc(d.root)}</span> · Auto-update ${d.auto_update?'on':'off'} · Last check: ${d.last_check?new Date(d.last_check*1000).toLocaleString():'never'}${d.ffmpeg.snap_note?' · Snap: the sandbox cannot run host copies (/usr/bin/ffmpeg etc.), so managed copies live in the Snap user data folder — outside the snap package. Outside Snap, existing copies are reused.':''}</p>`;
  const st=d.install_state||{};
  if(st.state=='checking')
    h+=`<p class="hint">Checking for dependency updates in the background…</p>`;
@@ -798,15 +808,24 @@ async function depsCustom(){
 async function depsFirstRun(){
  const d=cfg.deps||await get('/api/deps').catch(()=>null);
  if(!d||!d.needs_consent)return;
- const offer=d.ffmpeg.install_offer;
+ const offer=d.ffmpeg.install_offer, snap=!!d.ffmpeg.snap;
+ const ffDl=offer?Math.round(offer.size/1e6):0, ffIn=offer?Math.round((offer.installed_size||0)/1e6):0;
+ const totalDl=ffDl+5; /* + yt-dlp ~3 MB + rich ~2 MB */
+ const totalIn=ffIn+18; /* + yt-dlp/rich installed, measured ~12.5+~5.9 MB */
  const m=$('modal');
  m.innerHTML=`<div class="box"><div class="row" style="margin:0"><b style="font-size:16px">One small setup step</b><span class="sp"></span>
   <button class="iconbtn" onclick="depsLater()">${ic('x')}</button></div>
-  <p style="color:var(--mut)">Tuneget stays small by <b>not bundling ffmpeg, yt-dlp or any library</b>. Best quality (merging video+audio) and mp3 conversion need ffmpeg; YouTube needs yt-dlp.${d.ffmpeg.ffprobe_missing?' Your ffmpeg was found, but <b>ffprobe is missing</b> — the verified pair below fixes that; your ffmpeg stays in use.':''}</p>
-  <p style="color:var(--mut)">Install verified copies for your user only — no admin password:<br>
-  ${offer?`<b>ffmpeg ~${Math.round(offer.size/1e6)} MB download</b> (~${Math.round((offer.installed_size||0)/1e6)} MB installed) from ${esc(offer.source)} (SHA-256 checked) into <span class="mono">${esc(offer.dest)}</span>.<br>`:''}
-  <b>yt-dlp ~3 MB</b> and <b>rich ~2 MB</b> from PyPI (SHA-256 checked), kept current automatically after this — turn auto-update off any time in Settings. Existing copies on your computer are reused, never downloaded again. spotdl (Spotify) is asked separately, only if you use Spotify.</p>
-  <p style="color:var(--mut)">Prefer your own ffmpeg? Paste its path, or choose Later — downloads still work with a pre-merged format / original audio.</p>
+  <p style="color:var(--mut)">Tuneget stays small by <b>not bundling ffmpeg, yt-dlp or any library</b>. Best quality and mp3 need ffmpeg; YouTube needs yt-dlp. <b>One-time install, your user only</b> — no admin — then kept current automatically in the background (Settings can turn that off).</p>
+  ${snap?`<div class="snapnote"><b>Why not reuse your system ffmpeg?</b> The Snap sandbox cannot run host programs such as <span class="mono">/usr/bin/ffmpeg</span>, so Tuneget installs verified copies in the Snap user data folder. Outside Snap, existing copies are reused.</div>`
+        :`<p style="color:var(--mut)">Existing current copies on your computer are <b>reused, never downloaded again</b> — only what is missing or genuinely old is installed.</p>`}
+  <div class="depsizes">
+   ${offer?`<div class="r"><b>ffmpeg</b><span>from ${esc(offer.source)}, SHA-256 checked · ffmpeg only (ffprobe optional, not installed)</span><span class="n">~${ffDl} MB ↓ · ~${ffIn} MB installed</span></div>`:''}
+   <div class="r"><b>yt-dlp</b><span>from PyPI, SHA-256 checked</span><span class="n">~3 MB ↓</span></div>
+   <div class="r"><b>rich</b><span>terminal dashboard, from PyPI, SHA-256 checked</span><span class="n">~2 MB ↓</span></div>
+   ${offer?`<div class="r"><b>Total</b><span>one-time; spotdl (Spotify) asked separately</span><span class="n">~${totalDl} MB ↓ · ~${totalIn} MB installed</span></div>`:''}
+  </div>
+  ${offer?`<p class="hint" style="margin:0">Installs to <span class="mono">${esc(offer.dest)}</span></p>`:''}
+  <p style="color:var(--mut)">Prefer your own ffmpeg? Paste its path${snap?' (must run inside the Snap sandbox)':''}. Later keeps the pre-merged / original-audio fallback; install any time in Settings &gt; Dependencies.</p>
   <div class="row"><input id="firstrunpath" style="flex:1;min-width:0" placeholder="Path to existing ffmpeg (optional)">
   <button class="btn" onclick="depsUseExisting()">Use existing</button></div>
   <div id="firstrunmsg"></div>

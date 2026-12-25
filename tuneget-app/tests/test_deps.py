@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import pathlib
 import stat
 import sys
 import tarfile
@@ -165,7 +166,11 @@ class TestInstall(DepsTestCase):
         self.assertEqual(r["source"], "managed")
         self.assertEqual(r["version"], "7.1")
         self.assertTrue(os.access(r["path"], os.X_OK))
-        self.assertTrue(r["ffprobe"])
+        # 1.7.3: ffmpeg ONLY -- ffprobe is optional and extracting it
+        # would double the installed size for no feature
+        self.assertIsNone(r["ffprobe"])
+        self.assertFalse(os.path.exists(
+            os.path.join(os.path.dirname(r["path"]), "ffprobe")))
         # ffplay junk was not extracted; archive cleaned up
         self.assertFalse(os.path.exists(
             os.path.join(os.path.dirname(r["path"]), "ffplay")))
@@ -448,27 +453,61 @@ class TestReuseExisting(DepsTestCase):
                                    side_effect=deps.DepsError("offline")):
                 deps.install_all(opener=self._no_download())
 
-    def test_ffmpeg_without_ffprobe_pairs_or_offers(self):
+    def test_ffmpeg_without_ffprobe_needs_no_download(self):
+        # 1.7.3: ffprobe is optional -- a current ffmpeg without it
+        # prompts for nothing and downloads nothing.
         bindir = self._system_ffmpeg("7.1", ffprobe=False)
         a, b = self._patch_system(bindir)
         with a, b:
             st = deps.status()
             self.assertTrue(st["ffmpeg"]["found"])
             self.assertTrue(st["ffmpeg"]["ffprobe_missing"])
-            self.assertTrue(st["needs_consent"])  # offer the pair
-            # consent: managed pair installed; existing ffmpeg (same
-            # version, system preferred on tie) pairs with managed
-            # ffprobe afterwards
-            payload = _ffmpeg_tar("7.1")
-            with mock.patch.object(
-                    deps, "ffmpeg_install_offer",
-                    return_value=_offer(payload)), \
-                 mock.patch.object(deps, "yt_dlp_latest",
+            self.assertTrue(st["ffmpeg"]["ffprobe_optional"])
+            self.assertFalse(st["needs_consent"])
+            self.assertIsNone(st["ffmpeg"]["install_offer"])
+            with mock.patch.object(deps, "yt_dlp_latest",
                                    side_effect=deps.DepsError("offline")):
-                deps.install_all(opener=_opener(payload))
-            r = deps.resolve_ffmpeg()
-            self.assertTrue(r["ffprobe"])
-            self.assertIn("current", r["ffprobe"])
+                deps.install_all(opener=self._no_download())
+            # explicit on-demand ffprobe still works and pairs up
+            payload = _ffmpeg_tar("7.1")
+            r = deps.install_ffprobe(_offer(payload),
+                                     opener=_opener(payload))
+            self.assertIn("current", r["path"])
+            self.assertTrue(deps.resolve_ffmpeg()["ffprobe"])
+            # and removing the managed copy frees it again, system
+            # ffmpeg untouched
+            freed = deps.remove_managed_ffprobe()
+            self.assertGreater(freed, 0)
+            self.assertIsNone(deps.resolve_ffmpeg()["ffprobe"])
+            self.assertEqual(deps.resolve_ffmpeg()["version"], "7.1")
+
+    def test_existing_ffprobe_is_paired_not_duplicated(self):
+        bindir = self._system_ffmpeg("7.1", ffprobe=True)
+        a, b = self._patch_system(bindir)
+        with a, b:
+            r = deps.install_ffprobe(opener=self._no_download())
+            self.assertEqual(r["skipped"], "already-present")
+            self.assertTrue(r["path"].startswith(bindir))
+
+    def test_ui_ffprobe_optional_and_snap_honesty(self):
+        html = (pathlib.Path(__file__).parent.parent / "tuneget" /
+                "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("ffprobe (optional)", html)
+        self.assertIn("remove-ffprobe", html)
+        self.assertIn("Why not reuse your system ffmpeg?", html)
+        self.assertIn("Outside Snap, existing copies are reused", html)
+        self.assertNotIn("managed pair", html)
+
+    def test_pinned_installed_size_is_ffmpeg_only(self):
+        # measured from the pinned archives 2026-12-25 (SHA verified):
+        # linux-x64 ffmpeg 180,711,152 B, old pair 361,180,576 B
+        pin = deps.PINNED_FFMPEG["linux-x64"]
+        self.assertEqual(pin["installed_size"], 180711152)
+        pair = pin["installed_size"] + pin["ffprobe_size"]
+        self.assertLess(pin["installed_size"], pair * 0.51)
+        offer = deps.ffmpeg_install_offer()
+        if offer and offer["platform"] == "linux-x64":
+            self.assertFalse(offer["includes_ffprobe"])
 
     def test_yt_dlp_current_existing_no_download(self):
         info = {"version": "2020.1.1",
