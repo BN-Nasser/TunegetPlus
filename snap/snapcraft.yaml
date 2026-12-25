@@ -216,7 +216,7 @@ parts:
             bin/tuneget|bin/tg|bin/tuneget-cli)
               continue ;;
           esac
-          rm -f "$CRAFT_PRIME/$rel"
+          if [ -d "$CRAFT_PRIME/$rel" ] && [ ! -L "$CRAFT_PRIME/$rel" ]; then continue; fi; rm -f "$CRAFT_PRIME/$rel"
         done
       done
       # Media plugins: the window only renders the local UI (no
