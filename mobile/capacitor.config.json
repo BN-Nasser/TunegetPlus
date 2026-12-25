@@ -1,0 +1,7 @@
+{
+  "appId": "com.bnnasser.tuneget",
+  "appName": "Tuneget+",
+  "webDir": "www",
+  "backgroundColor": "#131417",
+  "android": { "allowMixedContent": false }
+}

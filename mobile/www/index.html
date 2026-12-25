@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en" data-theme="graphite" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tuneget+</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--r:16px;--acc:#e8a33d;--font:system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
+[data-theme=graphite]{--bg:#131417;--panel:#1a1c20;--panel2:#22252c;--line:#2e313a;--tx:#f2f0ea;--mut:#a8a49b;--acc-tx:#1a1206;color-scheme:dark}
+[data-theme=paper]{--bg:#f4f1ea;--panel:#fffdf8;--panel2:#efe9dd;--line:#ddd5c4;--tx:#211d16;--mut:#6d6656;--acc-tx:#fff8ec;color-scheme:light}
+[data-theme=midnight]{--bg:#0d1220;--panel:#141b2e;--panel2:#1c2740;--line:#2a3857;--tx:#eef2fb;--mut:#9aa7c2;--acc-tx:#08131f;color-scheme:dark}
+[data-theme=forest]{--bg:#101612;--panel:#17201a;--panel2:#1f2c22;--line:#2e4234;--tx:#eef3ec;--mut:#a2b3a4;--acc-tx:#0e1a0c;color-scheme:dark}
+[data-theme=plum]{--bg:#171219;--panel:#201826;--panel2:#2b2036;--line:#3d2d4d;--tx:#f5eef8;--mut:#b3a3c0;--acc-tx:#180a20;color-scheme:dark}
+[data-theme=sand]{--bg:#f0e7d8;--panel:#fbf6ec;--panel2:#eadfc9;--line:#d8c8a8;--tx:#2b2113;--mut:#77694f;--acc-tx:#fff8ec;color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--font);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 18px 10px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.logo{width:42px;height:42px;border-radius:12px;background:#131417;border:1px solid var(--line);display:grid;place-items:center;flex:none}
+.logo svg{width:30px;height:30px}
+h1{font-size:21px;margin:0;letter-spacing:.2px}h1 b{color:var(--acc)}
+.sub{font-size:12px;color:var(--mut);margin-top:1px}
+.engine{margin-inline-start:auto;text-align:end;font-size:11px;color:var(--mut)}
+.engine i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7fb069;margin-inline-end:5px}
+main{padding:16px 16px 8px;max-width:640px;margin:auto}
+section.tab{display:none}section.tab.on{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 12px}
+label{font-size:12px;color:var(--mut);display:block;margin:0 0 6px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+input[type=text],input[type=search],select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:13px 14px;font-size:15px;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+button{font-family:inherit;cursor:pointer;border:0}
+.btn{background:var(--acc);color:var(--acc-tx);font-weight:700;font-size:15px;border-radius:12px;padding:13px 18px;width:100%}
+.btn:active{transform:scale(.985)}
+.btn.ghost{background:var(--panel2);color:var(--tx);border:1px solid var(--line)}
+.btn.small{width:auto;padding:9px 14px;font-size:13px;border-radius:10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--panel2);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600}
+.chip.on{background:var(--acc);color:var(--acc-tx);border-color:var(--acc)}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;background:transparent;color:var(--mut);padding:10px;border-radius:9px;font-weight:700;font-size:14px}
+.seg button.on{background:var(--acc);color:var(--acc-tx)}
+.thumb{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--panel2);display:block}
+.pv-title{font-size:16px;font-weight:700;line-height:1.35;margin:12px 0 4px}
+.meta{font-size:12.5px;color:var(--mut);line-height:1.6}
+.job{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.job:last-child{border-bottom:0}
+.job img{width:92px;height:52px;object-fit:cover;border-radius:9px;background:var(--panel2);flex:none}
+.job .t{font-size:14px;font-weight:650;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:8px 0 5px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
+.st{font-size:12px;color:var(--mut)}.st b{color:var(--acc)}
+.iconbtn{background:var(--panel2);border:1px solid var(--line);color:var(--tx);width:36px;height:36px;border-radius:10px;font-size:15px;flex:none}
+.empty{text-align:center;color:var(--mut);padding:28px 10px;font-size:14px;line-height:1.7}
+.empty .big{font-size:34px;display:block;margin-bottom:6px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--panel);border-top:1px solid var(--line);display:flex;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:transparent;color:var(--mut);font-size:11.5px;font-weight:650;padding:6px 0 2px;border-radius:12px}
+nav button .ic{display:block;font-size:21px;line-height:1.25}
+nav button.on{color:var(--acc)}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.sw{width:52px;height:52px;margin-bottom:20px;border-radius:14px;border:2px solid var(--line);position:relative}
+.sw.on{border-color:var(--acc)}
+.sw span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--mut)}
+.themebox{padding-bottom:22px}
+.setrow{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.setrow:last-child{border-bottom:0}
+.setrow .grow{flex:1}.setrow .name{font-size:14.5px;font-weight:650}.setrow .desc{font-size:12px;color:var(--mut);margin-top:2px;line-height:1.5}
+.switch{width:50px;height:29px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);position:relative;flex:none;transition:.2s}
+.switch i{position:absolute;top:3px;inset-inline-start:3px;width:21px;height:21px;border-radius:50%;background:var(--mut);transition:.2s}
+.switch.on{background:var(--acc)}.switch.on i{inset-inline-start:24px;background:var(--acc-tx)}
+.toast{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));left:16px;right:16px;background:var(--panel2);border:1px solid var(--acc);color:var(--tx);border-radius:12px;padding:13px 16px;font-size:14px;z-index:9;display:none;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.libitem{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.libitem:last-child{border-bottom:0}
+.libitem img{width:76px;height:44px;border-radius:8px;object-fit:cover;background:var(--panel2)}
+.badge{font-size:10.5px;font-weight:700;background:var(--panel2);border:1px solid var(--line);color:var(--mut);padding:3px 8px;border-radius:99px}
+.badge.done{color:#7fb069;border-color:#7fb069}
+.plitem{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.plitem img{width:64px;height:36px;border-radius:7px;object-fit:cover;background:var(--panel2)}
+.plitem input{width:20px;height:20px;accent-color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 512 512"><path d="M150 392a140 140 0 1 1 212 0" fill="none" stroke="#e8a33d" stroke-width="38" stroke-linecap="round"/><path d="M216 176 L338 248 L216 320Z" fill="#f2f0ea"/><path d="M256 356v76m0 0-40-40m40 40 40-40" fill="none" stroke="#e8a33d" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div><h1>Tuneget<b>+</b></h1><div class="sub" data-i="tagline">Video, playlists &amp; audio — premium</div></div>
+  <div class="engine"><i></i><span id="engineState">Engine ready</span><br><span id="engineVer">yt-dlp · ffmpeg</span></div>
+</header>
+
+<main>
+<!-- DOWNLOAD -->
+<section class="tab on" id="tab-download">
+  <div class="card">
+    <h2 data-i="dlTitle">Download</h2>
+    <label data-i="linkLabel">YouTube / Spotify link, or share to Tuneget+</label>
+    <div class="row">
+      <input type="text" id="url" placeholder="https://…" inputmode="url" autocomplete="off">
+      <button class="btn ghost small" id="pasteBtn" style="flex:0 0 auto" data-i="paste">Paste</button>
+    </div>
+    <div style="height:12px"></div>
+    <div class="seg" id="modeSeg">
+      <button class="on" data-mode="video" data-i="video">Video</button>
+      <button data-mode="audio" data-i="audio">Audio</button>
+    </div>
+    <div style="height:14px"></div>
+    <label id="qLabel" data-i="quality">Quality</label>
+    <div class="chips" id="qualityChips"></div>
+    <div id="audioOpts" style="display:none">
+      <div style="height:14px"></div>
+      <label data-i="format">Format · bitrate</label>
+      <div class="chips" id="fmtChips"></div>
+      <div style="height:10px"></div>
+      <div class="chips" id="brChips"></div>
+    </div>
+    <div style="height:16px"></div>
+    <button class="btn" id="previewBtn" data-i="preview">Preview</button>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none">
+    <img class="thumb" id="pvThumb" alt="">
+    <div class="pv-title" id="pvTitle"></div>
+    <div class="meta" id="pvMeta"></div>
+    <div id="plBox"></div>
+    <div style="height:14px"></div>
+    <button class="btn" id="downloadBtn" data-i="download">Download</button>
+  </div>
+
+  <div class="card">
+    <h2><span data-i="queue">Queue</span> <span class="badge" id="queueCount">0</span></h2>
+    <div id="queue"><div class="empty"><span class="big">↓</span><span data-i="queueEmpty">Nothing downloading yet.<br>Paste a link above to start.</span></div></div>
+  </div>
+</section>
+
+<!-- SEARCH -->
+<section class="tab" id="tab-search">
+  <div class="card">
+    <h2 data-i="searchTitle">Search YouTube</h2>
+    <div class="row">
+      <input type="search" id="searchQ" placeholder="Search…" autocomplete="off">
+      <button class="btn small" id="searchBtn" style="flex:0 0 auto" data-i="search">Search</button>
+    </div>
+  </div>
+  <div class="card" id="searchCard" style="display:none"><div id="searchResults"></div></div>
+</section>
+
+<!-- LIBRARY -->
+<section class="tab" id="tab-library">
+  <div class="card">
+    <h2><span data-i="library">Library</span> <span class="badge" id="libCount">0</span></h2>
+    <div class="meta" id="libStats" style="margin-bottom:8px"></div>
+    <div id="libList"><div class="empty"><span class="big">▦</span><span data-i="libEmpty">Downloads you finish will live here.</span></div></div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section class="tab" id="tab-settings">
+  <div class="card themebox">
+    <h2 data-i="appearance">Appearance</h2>
+    <label data-i="theme">Theme</label>
+    <div class="swatches" id="themeSwatches"></div>
+    <div style="height:26px"></div>
+    <label data-i="accent">Accent color</label>
+    <div class="chips" id="accentChips"></div>
+    <div style="height:16px"></div>
+    <label data-i="language">Language</label>
+    <div class="seg" id="langSeg">
+      <button data-lang="en">English</button>
+      <button data-lang="ar">العربية</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-i="downloads">Downloads</h2>
+    <div class="setrow"><div class="grow"><div class="name" data-i="folder">Save folder</div><div class="desc" id="folderDesc">Downloads/Tuneget</div></div>
+      <button class="btn ghost small" id="folderBtn" data-i="change">Change</button></div>
+    <div class="setrow"><div class="grow"><div class="name" data-i="wifi">Wi-Fi only</div><div class="desc" data-i="wifiDesc">Wait for Wi-Fi before downloading</div></div>
+      <button class="switch" data-set="wifiOnly"><i></i></button></div>
+    <div class="setrow"><div class="grow"><div class="name" data-i="notify">Notifications</div><div class="desc" data-i="notifyDesc">Progress and finished alerts</div></div>
+      <button class="switch on" data-set="notify"><i></i></button></div>
+    <div class="setrow"><div class="grow"><div class="name" data-i="parallel">Parallel downloads</div><div class="desc" data-i="parallelDesc">How many at once</div></div>
+      <div class="chips" id="parallelChips"></div></div>
+    <div class="setrow"><div class="grow"><div class="name" data-i="subs">Subtitles</div><div class="desc" data-i="subsDesc">Embed when available (en, ar)</div></div>
+      <button class="switch" data-set="subs"><i></i></button></div>
+    <div class="setrow"><div class="grow"><div class="name" data-i="sponsor">SponsorBlock</div><div class="desc" data-i="sponsorDesc">Skip sponsor segments</div></div>
+      <button class="switch" data-set="sponsor"><i></i></button></div>
+  </div>
+
+  <div class="card">
+    <h2 data-i="engine">Engine</h2>
+    <div class="meta" id="engineInfo">yt-dlp + ffmpeg run on-device. Nothing is uploaded.</div>
+    <div style="height:12px"></div>
+    <button class="btn ghost" id="updateEngineBtn" data-i="updateEngine">Check engine updates</button>
+    <div style="height:10px"></div>
+    <div class="meta">Tuneget+ Mobile 1.0.0 · <span data-i="sameEngine">Same engine as desktop</span></div>
+  </div>
+</section>
+</main>
+
+<nav id="bottomNav">
+  <button class="on" data-tab="download"><span class="ic">↓</span><span data-i="navDl">Download</span></button>
+  <button data-tab="search"><span class="ic">⌕</span><span data-i="navSearch">Search</span></button>
+  <button data-tab="library"><span class="ic">▦</span><span data-i="navLib">Library</span></button>
+  <button data-tab="settings"><span class="ic">⚙</span><span data-i="navSet">Settings</span></button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const Native = window.Capacitor?.Plugins?.Tuneget || null;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('tgm-'+k))??d}catch(e){return d}},set(k,v){localStorage.setItem('tgm-'+k,JSON.stringify(v))}};
+const S=Object.assign({theme:'graphite',accent:'#e8a33d',lang:'en',mode:'video',quality:'best',fmt:'mp3',br:'192',parallel:2,wifiOnly:false,notify:true,subs:false,sponsor:false,folder:'Downloads/Tuneget'},store.get('settings',{}));
+let library=store.get('library',[]), jobs=[], previewData=null;
+const I18N={
+en:{tagline:'Video, playlists & audio — premium',dlTitle:'Download',linkLabel:'YouTube / Spotify link, or share to Tuneget+',paste:'Paste',video:'Video',audio:'Audio',quality:'Quality',format:'Format · bitrate',preview:'Preview',download:'Download',queue:'Queue',queueEmpty:'Nothing downloading yet.<br>Paste a link above to start.',searchTitle:'Search YouTube',search:'Search',library:'Library',libEmpty:'Downloads you finish will live here.',appearance:'Appearance',theme:'Theme',accent:'Accent color',language:'Language',downloads:'Downloads',folder:'Save folder',change:'Change',wifi:'Wi-Fi only',wifiDesc:'Wait for Wi-Fi before downloading',notify:'Notifications',notifyDesc:'Progress and finished alerts',parallel:'Parallel downloads',parallelDesc:'How many at once',subs:'Subtitles',subsDesc:'Embed when available (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'Skip sponsor segments',engine:'Engine',updateEngine:'Check engine updates',sameEngine:'Same engine as desktop',navDl:'Download',navSearch:'Search',navLib:'Library',navSet:'Settings'},
+ar:{tagline:'فيديو وقوائم وصوت — premium',dlTitle:'التنزيل',linkLabel:'لينك يوتيوب / سبوتيفاي، أو شارك لـ Tuneget+',paste:'لصق',video:'فيديو',audio:'صوت',quality:'الجودة',format:'الصيغة · الجودة',preview:'معاينة',download:'نزّل',queue:'القائمة',queueEmpty:'مفيش تنزيل شغال.<br>الصق لينك فوق وابدأ.',searchTitle:'بحث يوتيوب',search:'ابحث',library:'المكتبة',libEmpty:'اللي تنزّله هيظهر هنا.',appearance:'المظهر',theme:'السمة',accent:'لون التمييز',language:'اللغة',downloads:'التنزيلات',folder:'مجلد الحفظ',change:'غيّر',wifi:'Wi-Fi بس',wifiDesc:'استنى الـWi-Fi قبل التنزيل',notify:'الإشعارات',notifyDesc:'تنبيه بالتقدم والانتهاء',parallel:'تنزيلات متوازية',parallelDesc:'كام واحد في نفس الوقت',subs:'الترجمة',subsDesc:'ضمّنها لو متاحة (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'تخطّي مقاطع الرعاية',engine:'المحرك',updateEngine:'فحص تحديثات المحرك',sameEngine:'نفس محرك نسخة الكمبيوتر',navDl:'تنزيل',navSearch:'بحث',navLib:'مكتبة',navSet:'إعدادات'}};
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
+function save(){store.set('settings',S)}
+function applyLang(){const d=I18N[S.lang];$$('[data-i]').forEach(e=>{if(d[e.dataset.i])e.innerHTML=d[e.dataset.i]});
+ document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
+ $$('#langSeg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===S.lang))}
+function chips(el,vals,cur,fn){el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.className='chip'+(String(v[0])===String(cur)?' on':'');b.textContent=v[1];b.onclick=()=>{fn(v[0]);renderChips()};el.appendChild(b)})}
+function renderChips(){
+ chips($('#qualityChips'),[['best','Best'],['2160','4K'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['360','360p']],S.quality,v=>{S.quality=v;save()});
+ chips($('#fmtChips'),[['mp3','MP3'],['m4a','M4A'],['opus','Opus'],['best','Original']],S.fmt,v=>{S.fmt=v;save()});
+ chips($('#brChips'),[['128','128k'],['192','192k'],['256','256k'],['320','320k']],S.br,v=>{S.br=v;save()});
+ chips($('#parallelChips'),[[1,'1'],[2,'2'],[3,'3']],S.parallel,v=>{S.parallel=v;save()});
+ chips($('#accentChips'),[['#e8a33d','Amber'],['#5aa9e6','Blue'],['#7fb069','Green'],['#c77fb0','Rose'],['#e0655a','Red']],S.accent,v=>{S.accent=v;save();applyTheme()});
+}
+const THEMES=[['graphite','#1a1c20','Graphite'],['paper','#fffdf8','Paper'],['midnight','#141b2e','Midnight'],['forest','#17201a','Forest'],['plum','#201826','Plum'],['sand','#fbf6ec','Sand']];
+function applyTheme(){document.documentElement.dataset.theme=S.theme;document.documentElement.style.setProperty('--acc',S.accent);
+ $('#themeSwatches').innerHTML='';THEMES.forEach(([id,bg,name])=>{const b=document.createElement('button');b.className='sw'+(S.theme===id?' on':'');b.style.background=bg;b.innerHTML=`<span>${name}</span>`;b.onclick=()=>{S.theme=id;save();applyTheme()};$('#themeSwatches').appendChild(b)})}
+$$('#bottomNav button').forEach(b=>b.onclick=()=>{$$('#bottomNav button').forEach(x=>x.classList.toggle('on',x===b));$$('section.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+b.dataset.tab));window.scrollTo(0,0)});
+$$('#modeSeg button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();$$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));$('#audioOpts').style.display=S.mode==='audio'?'block':'none';$('#qualityChips').style.display=S.mode==='audio'?'none':'flex';$('#qLabel').style.display=S.mode==='audio'?'none':'block'});
+$$('#langSeg button').forEach(b=>b.onclick=()=>{S.lang=b.dataset.lang;save();applyLang()});
+$$('.switch').forEach(sw=>{sw.classList.toggle('on',!!S[sw.dataset.set]);sw.onclick=()=>{S[sw.dataset.set]=!S[sw.dataset.set];sw.classList.toggle('on',S[sw.dataset.set]);save()}});
+$('#folderDesc').textContent=S.folder;
+$('#folderBtn').onclick=async()=>{if(Native?.pickFolder){const r=await Native.pickFolder();if(r.path){S.folder=r.path;$('#folderDesc').textContent=r.path;save()}}else toast(S.lang==='ar'?'اختيار المجلد من التطبيق نفسه':'Folder picker runs in the app')};
+$('#pasteBtn').onclick=async()=>{try{$('#url').value=await navigator.clipboard.readText()}catch(e){toast('Clipboard unavailable')}};
+function fmtDur(s){if(!s)return'';s=+s;const h=s/3600|0,m=s%3600/60|0,x=s%60;return(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(x).padStart(2,'0')}
+async function callNative(method,opts){if(!Native)throw new Error('browser');return Native[method](opts)}
+$('#previewBtn').onclick=async()=>{
+ const url=$('#url').value.trim();if(!url)return toast(S.lang==='ar'?'الصق لينك الأول':'Paste a link first');
+ $('#previewBtn').textContent='…';
+ try{const r=await callNative('preview',{url});showPreview(JSON.parse(r.json))}
+ catch(e){showPreview(demoPreview(url))}
+ $('#previewBtn').textContent=I18N[S.lang].preview};
+function demoPreview(url){return{title:'Preview runs on-device in the app',uploader:'Tuneget+ engine',duration:0,thumbnail:'',url,entries:[]}}
+function showPreview(d){previewData=d;$('#previewCard').style.display='block';
+ $('#pvThumb').src=d.thumbnail||'';$('#pvThumb').style.display=d.thumbnail?'block':'none';
+ $('#pvTitle').textContent=d.title||d.url;$('#pvMeta').textContent=[d.uploader,fmtDur(d.duration),d.entries?.length?d.entries.length+' items':''].filter(Boolean).join(' · ');
+ const box=$('#plBox');box.innerHTML='';
+ if(d.entries?.length){const h=document.createElement('div');h.innerHTML='<div style="height:12px"></div><label>Playlist — pick items</label>';box.appendChild(h);
+  d.entries.forEach((e,i)=>{const r=document.createElement('label');r.className='plitem';r.innerHTML=`<input type="checkbox" checked data-i="${i}"><img src="${e.thumb||''}" alt=""><span>${e.title||e.url}</span>`;box.appendChild(r)})}
+ if(!new URLSearchParams(location.search).has('demo'))$('#previewCard').scrollIntoView({behavior:'smooth'})}
+$('#downloadBtn').onclick=async()=>{
+ if(!previewData)return;
+ let urls=[previewData.url];
+ if(previewData.entries?.length){urls=$$('#plBox input:checked').map(c=>previewData.entries[+c.dataset.i].url)}
+ for(const url of urls)startJob(url,previewData);
+ toast(S.lang==='ar'?'اتضاف للقائمة':'Added to queue')};
+function startJob(url,pv){
+ const job={id:'j'+Date.now()+Math.random().toString(36).slice(2,6),url,title:pv?.title||url,thumb:pv?.thumbnail||'',state:'queued',pct:0,speed:'',eta:''};
+ jobs.unshift(job);renderQueue();
+ if(Native){Native.download({id:job.id,url,mode:S.mode,quality:S.quality,fmt:S.fmt,bitrate:S.br,folder:S.folder,subs:S.subs,sponsor:S.sponsor,wifiOnly:S.wifiOnly,notify:S.notify})
+   .then(()=>{job.state='done';job.pct=100;library.unshift({title:job.title,thumb:job.thumb,when:Date.now(),mode:S.mode});store.set('library',library);renderQueue();renderLib()})
+   .catch(e=>{job.state='error';job.error=e.message||'Failed';renderQueue()})}
+ else{job.state='error';job.error=S.lang==='ar'?'التنزيل بيشتغل جوه التطبيق':'Downloads run inside the app';renderQueue()}}
+if(Native?.addListener)Native.addListener('progress',e=>{const j=jobs.find(x=>x.id===e.id);if(j){j.pct=e.pct;j.speed=e.speed||'';j.eta=e.eta||'';j.state='downloading';if(e.title)j.title=e.title;renderQueue()}});
+function renderQueue(){$('#queueCount').textContent=jobs.length;const q=$('#queue');
+ if(!jobs.length){q.innerHTML=`<div class="empty"><span class="big">↓</span>${I18N[S.lang].queueEmpty}</div>`;return}
+ q.innerHTML='';jobs.forEach(j=>{const d=document.createElement('div');d.className='job';
+  d.innerHTML=`<img src="${j.thumb||''}" alt=""><div style="flex:1;min-width:0"><div class="t">${j.title}</div>
+  <div class="bar"><i style="width:${j.pct||0}%"></i></div>
+  <div class="st"><b>${j.state}</b> ${j.pct?Math.round(j.pct)+'%':''} ${j.speed||''} ${j.eta?'· ETA '+j.eta:''} ${j.error?'· '+j.error:''}</div></div>`;
+  const b=document.createElement('button');b.className='iconbtn';b.textContent=j.state==='downloading'?'✕':'↻';b.title=j.state==='downloading'?'Cancel':'Retry';
+  b.onclick=()=>{if(j.state==='downloading'&&Native)Native.cancel({id:j.id});else startJob(j.url,j)};d.appendChild(b);q.appendChild(d)})}
+function renderLib(){$('#libCount').textContent=library.length;$('#libStats').textContent=library.length?library.filter(i=>i.mode==='audio').length+' audio · '+library.filter(i=>i.mode!=='audio').length+' video · saved in Downloads/Tuneget':'';const el=$('#libList');
+ if(!library.length){el.innerHTML=`<div class="empty"><span class="big">▦</span>${I18N[S.lang].libEmpty}</div>`;return}
+ el.innerHTML='';library.forEach((it,i)=>{const d=document.createElement('div');d.className='libitem';
+  d.innerHTML=`<img src="${it.thumb||''}" alt=""><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:650">${it.title}</div>
+  <div class="meta">${new Date(it.when).toLocaleDateString()} · ${it.mode||''}</div></div><span class="badge done">✓</span>`;
+  const b=document.createElement('button');b.className='iconbtn';b.textContent='✕';b.onclick=()=>{library.splice(i,1);store.set('library',library);renderLib()};d.appendChild(b);el.appendChild(d)})}
+$('#searchBtn').onclick=async()=>{const q=$('#searchQ').value.trim();if(!q)return;
+ $('#searchCard').style.display='block';$('#searchResults').innerHTML='<div class="empty">…</div>';
+ try{const r=await callNative('search',{query:q});const items=JSON.parse(r.json);
+  $('#searchResults').innerHTML='';items.forEach(it=>{const d=document.createElement('div');d.className='libitem';
+   d.innerHTML=`<img src="${it.thumb||''}" alt=""><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:650">${it.title}</div><div class="meta">${it.channel||''} · ${fmtDur(it.duration)}</div></div>`;
+   const b=document.createElement('button');b.className='btn small';b.textContent='↓';b.onclick=()=>{$('#url').value=it.url;$$('#bottomNav button')[0].click();$('#previewBtn').click()};d.appendChild(b);$('#searchResults').appendChild(d)})}
+ catch(e){$('#searchResults').innerHTML=`<div class="empty">${S.lang==='ar'?'البحث بيشتغل جوه التطبيق':'Search runs inside the app'}</div>`}};
+$('#updateEngineBtn').onclick=async()=>{try{const r=await callNative('updateEngine',{});toast(r.message||'Engine updated')}catch(e){toast(S.lang==='ar'?'تحديث المحرك جوه التطبيق':'Engine updates run in the app')}};
+// Shared link from Android intent / deep link
+if(Native?.addListener)Native.addListener('sharedUrl',e=>{if(e.url){$('#url').value=e.url;$('#previewBtn').click()}});
+if(Native?.engineInfo)Native.engineInfo().then(r=>{$('#engineVer').textContent=r.version||'yt-dlp · ffmpeg'}).catch(()=>{});
+applyTheme();applyLang();renderChips();renderQueue();renderLib();
+if(S.mode==='audio')$$('#modeSeg button')[1].click();
+// Demo seed for screenshots / browser preview: ?demo=1
+if(new URLSearchParams(location.search).has('demo')){
+ $('#url').value='https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+ showPreview({title:'Lo-fi beats to focus to — 1 hour mix',uploader:'Chill Lab',duration:3600,thumbnail:'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#22252c"/><circle cx="320" cy="180" r="54" fill="#e8a33d"/><path d="M300 148 L356 180 L300 212Z" fill="#131417"/></svg>'),url:$('#url').value,entries:[]});
+ jobs=[{id:'d1',title:'Lo-fi beats to focus to — 1 hour mix',thumb:previewData.thumbnail,state:'downloading',pct:64,speed:'8.2 MB/s',eta:'0:42'},
+       {id:'d2',title:'Podcast episode 12 — Deep work',thumb:'',state:'done',pct:100}];
+ library=[{title:'Lo-fi beats to focus to',thumb:previewData.thumbnail,when:Date.now(),mode:'audio'},
+          {title:'Nature documentary — Oceans',thumb:'',when:Date.now()-864e5,mode:'video'}];
+ renderQueue();renderLib();
+ const tab=new URLSearchParams(location.search).get('tab');
+ if(tab)$$('#bottomNav button').find(b=>b.dataset.tab===tab)?.click();
+}
+</script>
+</body>
+</html>
