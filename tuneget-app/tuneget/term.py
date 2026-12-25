@@ -409,6 +409,10 @@ _HINTS = [
                 "or pass --cookies-from-browser chrome if it is yours."),
     ("unavailable", "The link is unavailable (removed, region-locked or wrong). "
                     "Check it in a browser, then `tg preview <url>`."),
+    ("ffmpeg exited", "ffmpeg ran but could not finish this file "
+                      "(often a network hiccup while trimming/merging). "
+                      "Run `tg retry`; if it keeps failing, try another "
+                      "quality or container (mkv)."),
     ("ffmpeg", "ffmpeg is not bundled. Install it for your user: "
                "`tg deps install` (verified download, auto-updated, no "
                "admin), or use a system ffmpeg. Then `tg doctor`."),
@@ -416,7 +420,13 @@ _HINTS = [
                "spotdl` installs it for your user. Then `tg doctor`."),
     ("network", "Network hiccup — check the connection and run `tg retry`."),
     ("timed out", "Network hiccup — check the connection and run `tg retry`."),
-    ("age", "Age-restricted: retry with --cookies-from-browser chrome."),
+    ("certificate_verify_failed", "TLS certificate check failed "
+     "(proxy/antivirus interception or a wrong system clock). Check "
+     "the connection, then `tg retry`."),
+    ("age-restricted", "Age-restricted: retry with "
+                       "--cookies-from-browser chrome."),
+    ("confirm your age", "Age-restricted: retry with "
+                         "--cookies-from-browser chrome."),
 ]
 
 

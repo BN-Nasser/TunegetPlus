@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased (full QA fixes)
+- A finished download could stay in the saved queue and download again
+  on the next run; the queue is now persisted before a job shows as
+  done, and restoring the queue skips jobs already in history.
+- `tuneget selftest` asked YouTube for a pre-merged "worst" format
+  that many videos no longer offer; it now merges the smallest split
+  formats. The no-ffmpeg fallback likewise falls back to video-only
+  instead of failing with "format not available".
+- MP4 downloads prefer H.264 + AAC so files play in Windows Media
+  Player and QuickTime, not only VLC (MKV keeps any codec).
+- `tg deps check` no longer calls a missing spotdl/rich/yt-dlp
+  "up to date"; it says "not installed" with the install command.
+- `tg preview` exits non-zero when every link failed, matching
+  `--json`; an ffmpeg failure hint now suggests `tg retry` instead
+  of reinstalling ffmpeg when ffmpeg already ran.
+- Pause/resume now work for scheduled jobs; a failed Spotify
+  download reports spotdl's actual error instead of a generic
+  "no match found"; the Search tab has a proper empty state.
+
 ## 1.7.1 — 2026-12-25 (small Snap: deduplicate the GNOME runtime)
 - The Snap was 153 MB even though ffmpeg, yt-dlp, spotdl and rich are
   external: `stage-packages` (python3-gi, GTK 3, WebKit2GTK 4.1)

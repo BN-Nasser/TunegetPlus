@@ -358,6 +358,12 @@ class Manager:
             busy=lambda: any(j.state in ("downloading", "processing")
                              for j in self.jobs))
         for spec in self.store.load_queue():  # restore unfinished queue from last session
+            # A job that finished just before the app closed can still be
+            # in the saved queue; never download it again (unless the
+            # user explicitly asked with --again / force).
+            if not (spec.get("opts") or {}).get("force") and \
+                    self.store.in_history(spec["url"], spec["mode"]):
+                continue
             j = Job(spec["url"], spec["title"], spec["mode"], spec["quality"], spec["afmt"], spec["bitrate"],
                     spec["outdir"], group=spec.get("group"), opts=spec.get("opts"))
             if spec["url"] != "spotdl":
@@ -373,11 +379,12 @@ class Manager:
             self.q.put(j)
         self._persist()
 
-    def _persist(self):
+    def _persist(self, exclude_id=None):
         with self.lock:
             specs = [(j.id, {"url": j.url, "title": j.title, "mode": j.mode, "quality": j.quality, "afmt": j.afmt,
                              "bitrate": j.bitrate, "outdir": j.outdir, "group": j.group, "opts": j.opts})
-                     for j in self.jobs if j.state in ("queued", "scheduled", "paused", "downloading") and j.url != "spotdl"]
+                     for j in self.jobs if j.id != exclude_id
+                     and j.state in ("queued", "scheduled", "paused", "downloading") and j.url != "spotdl"]
         self.store.save_queue(specs)
 
     def _scheduler(self):
@@ -443,19 +450,27 @@ class Manager:
             j = self.q.get()
             if j.cancel or j.state in ("cancelled", "paused"):
                 continue
+            outcome = None
             try:
                 self._run(j)
+                outcome = "done"
             except Paused:
-                j.state = "paused"
+                outcome = "paused"
             except Cancelled:
-                j.state = "cancelled"
+                outcome = "cancelled"
             except Exception as e:
-                j.state, j.error = "error", re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")[:300]
+                j.error = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")[:300]
+                outcome = "error"
             j.finished = time.time()
-            if j.state == "done":
+            if outcome == "done":
                 self.store.add_history(j.url if j.url != "spotdl" else f"spotify:{j.title}", j.title, j.file, j.mode, j.size)
+            # Persist before the terminal state is visible: a one-shot
+            # CLI exits as soon as it sees done/error, and must not
+            # leave this job in the saved queue to run again next time.
+            self._persist(exclude_id=None if outcome == "paused" else j.id)
+            j.state = outcome
+            if outcome == "done":
                 self._media_refresh()
-            self._persist()
 
     def _media_refresh(self):
         for k in ("jellyfin", "plex"):
@@ -521,9 +536,20 @@ class Manager:
         else:
             h = "" if j.quality == "best" else f"[height<={j.quality}]"
             if fid:
-                o["format"] = f"{fid}+ba/{fid}/b" if has_ffmpeg else f"{fid}/b"
+                o["format"] = f"{fid}+ba/{fid}/b" if has_ffmpeg else f"{fid}/b/bv*{h}"
+            elif has_ffmpeg and (j.opts.get("container") or "mp4") == "mp4":
+                # Prefer H.264 + AAC inside .mp4 so the file plays in
+                # Windows Media Player / QuickTime too, not only VLC;
+                # fall back to any codec when those are unavailable.
+                o["format"] = (f"bv*{h}[vcodec^=avc1]+ba[ext=m4a]"
+                               f"/bv*{h}+ba/b{h}/b")
+            elif has_ffmpeg:
+                o["format"] = f"bv*{h}+ba/b{h}/b"
             else:
-                o["format"] = f"bv*{h}+ba/b{h}/b" if has_ffmpeg else f"b{h}/b"
+                # No ffmpeg to merge, and many videos no longer offer a
+                # pre-merged format at all: fall back to video-only
+                # rather than failing with "format not available".
+                o["format"] = f"b{h}/bv*{h}/b/bv*"
             if has_ffmpeg:
                 o["merge_output_format"] = j.opts.get("container") or "mp4"
         if has_ffmpeg and SETTINGS["embed"]:
@@ -578,7 +604,9 @@ class Manager:
             j.file = spotify.download(j.meta, j, j.afmt if j.afmt != "best" else "mp3", j.bitrate, j.outdir)
             if os.path.exists(j.file):
                 j.size = os.path.getsize(j.file)
-            j.state, j.pct, j.eta = "done", 100.0, 0
+            # Worker flips to "done" only after history + queue persist,
+            # so a CLI exiting on "done" cannot resurrect this job.
+            j.state, j.pct, j.eta = "processing", 100.0, 0
             return
         refresh_ffmpeg()
         with yt_dlp.YoutubeDL(self._opts(j)) as y:
@@ -595,7 +623,7 @@ class Manager:
                 j.file = p
                 if os.path.exists(p):
                     j.size = os.path.getsize(p)
-        j.state, j.pct, j.eta = "done", 100.0, 0
+        j.state, j.pct, j.eta = "processing", 100.0, 0
 
     # ---- control
     def snapshot(self):
@@ -616,17 +644,21 @@ class Manager:
 
     def pause(self, jid):
         j = self._find(jid)
-        if j and j.url != "spotdl" and j.state in ("queued", "downloading"):
+        if j and j.url != "spotdl" and j.state in ("queued", "scheduled", "downloading"):
             j.paused = True
-            if j.state == "queued":
+            if j.state in ("queued", "scheduled"):
                 j.state = "paused"
         self._persist()
 
     def resume(self, jid):
         j = self._find(jid)
         if j and j.state == "paused":
-            j.paused, j.state = False, "queued"
-            self.q.put(j)
+            j.paused = False
+            if j.opts.get("run_at") and j.opts["run_at"] > time.time():
+                j.state = "scheduled"  # scheduler picks it up when due
+            else:
+                j.state = "queued"
+                self.q.put(j)
         self._persist()
 
     def retry(self, jid):

@@ -17,7 +17,28 @@ Protocol: one JSON request on stdin, JSON lines on stdout:
 It imports nothing from tuneget, so it works in any spotdl environment.
 """
 import json
+import logging
 import sys
+
+
+class _LastError(logging.Handler):
+    """Remember spotdl's last error so a failed download can say why,
+    instead of a generic 'no match found or download failed'."""
+
+    def __init__(self):
+        # spotdl logs download failures at DEBUG, not ERROR.
+        super().__init__(level=logging.DEBUG)
+        self.last = ""
+
+    def emit(self, record):
+        try:
+            msg = record.getMessage().strip()
+        except Exception:
+            return
+        low = msg.lower()
+        if msg and (record.levelno >= logging.ERROR
+                    or "error" in low or "failed" in low):
+            self.last = msg[:300]
 
 
 def emit(obj):
@@ -111,10 +132,24 @@ def main():
             dl.settings["output"] = (str(req["outdir"])
                                      + "/{artists} - {title}.{output-ext}")
             dl.progress_handler = Handler()
-            _song, path = dl.search_and_download(song)
+            capture = _LastError()
+            loggers = [logging.getLogger(), logging.getLogger("spotdl")]
+            levels = [(lg, lg.level) for lg in loggers]
+            for lg in loggers:
+                lg.addHandler(capture)
+                if lg.level == logging.NOTSET or lg.level > logging.DEBUG:
+                    lg.setLevel(logging.DEBUG)
+            try:
+                _song, path = dl.search_and_download(song)
+            finally:
+                for lg, level in levels:
+                    lg.removeHandler(capture)
+                    lg.setLevel(level)
             if not path:
+                detail = capture.last
                 emit({"ok": False,
-                      "error": "No match found or download failed"})
+                      "error": "No match found or download failed"
+                               + (": " + detail if detail else "")})
                 return 1
             emit({"ok": True, "path": str(path)})
             return 0

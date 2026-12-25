@@ -17,7 +17,12 @@ def _why(e):
     if "sign in" in low or "bot" in low or "cookies" in low:
         return "YouTube bot check blocked this request. " + TIP
     if "no match found" in low:
-        return m + " | TIP: Spotify songs are fetched from YouTube, so the same bot check applies. " + TIP
+        return (m + " | TIP: Spotify songs are fetched from YouTube / "
+                "YouTube Music; check the connection, then retry. If "
+                "YouTube asks for a bot check, use cookies "
+                "(--cookies-from-browser chrome).")
+    if "ffmpeg exited" in low:
+        return m + " | TIP: ffmpeg ran but could not finish; retry, or try another quality."
     if "ffmpeg" in low:
         return m + " | TIP: install ffmpeg (Windows: winget install ffmpeg)."
     if "urlopen" in low or "resolve" in low or "timed out" in low or "network" in low:
@@ -27,7 +32,12 @@ def _why(e):
 
 def _opts(d, **kw):
     o = core._base_opts()
-    o.update(outtmpl=os.path.join(d, "%(id)s.%(ext)s"), format="worst[ext=mp4]/worst", socket_timeout=20)
+    # Many videos no longer offer a pre-merged/worst format at all;
+    # merge the smallest split formats instead (ffmpeg is checked
+    # separately), with pre-merged as a fallback.
+    o.update(outtmpl=os.path.join(d, "%(id)s.%(ext)s"),
+             format="bv*[height<=240]+ba/b[height<=240]/bv*[height<=240]/b",
+             socket_timeout=20)
     o.update(kw)
     return o
 
@@ -47,14 +57,21 @@ def t_video(d):
 
 
 def t_playlist(d):
+    from . import deps
+    deps.activate_external_yt_dlp()  # direct yt_dlp import below
     from yt_dlp.utils import download_range_func
-    o = _opts(d, download_ranges=download_range_func(None, [(0, 8)]), force_keyframes_at_cuts=False)
+    # Audio-only ranges: cutting/merging split video formats for an
+    # 8-second slice fails on some ffmpeg builds, and this step is
+    # about playlist expansion (single-video covers video download).
+    o = _opts(d, format="ba/b", download_ranges=download_range_func(None, [(0, 8)]),
+              force_keyframes_at_cuts=False)
     o["outtmpl"] = os.path.join(d, "pl_%(playlist_index)s.%(ext)s")
     with yt_dlp.YoutubeDL(o) as y:
         y.download([PLAYLIST])
-    f = glob.glob(os.path.join(d, "pl_*"))
+    f = [x for x in glob.glob(os.path.join(d, "pl_*"))
+         if not x.endswith(".part")]
     assert len(f) >= 2, "expected 2 playlist items, got %d" % len(f)
-    return "2 playlist items downloaded (first 8 seconds each, to keep the test small)"
+    return "2 playlist items downloaded (audio, first 8 seconds each, to keep the test small)"
 
 
 def t_audio(d):

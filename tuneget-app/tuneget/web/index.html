@@ -398,7 +398,7 @@ function render(){
   <div class="card">
    <div class="row" style="margin:0"><input id="sq" style="flex:1" placeholder="Search…" onkeydown="if(event.key=='Enter')search()">
    <button class="btn primary" onclick="search()">${ic('search')} Search</button></div>
-   <div id="sr"></div>${optsHTML()}<div class="msg" id="msg"></div>
+   <div id="sr"><div class="empty" style="margin-top:14px"><b>Search YouTube without leaving Tuneget</b>Type a title, channel or topic above — results show thumbnails and durations, and one click queues the download with the options below.</div></div>${optsHTML()}<div class="msg" id="msg"></div>
   </div>`;
  if(cur=='library')M.innerHTML=`
   <h1 class="page">Library</h1><p class="sub">Everything Tuneget has downloaded, and the channels you follow.</p>

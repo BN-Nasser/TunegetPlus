@@ -643,10 +643,18 @@ def cmd_deps(a, lang="en"):
         else:
             for name in ("ffmpeg", "yt_dlp", "spotdl", "rich"):
                 x = r.get(name) or {}
-                print("  %s: %s" % (name, x.get("error") or (
-                    "update available (%s)" % x.get("reason", "")
-                    if x.get("update_available")
-                    else "up to date — existing copy reused")))
+                installed = x.get("installed") or x.get("current_version")
+                if x.get("error"):
+                    msg = x["error"]
+                elif not installed:
+                    msg = "not installed — `tg deps install%s`" % (
+                        "" if name in ("ffmpeg", "yt_dlp")
+                        else " " + name)
+                elif x.get("update_available"):
+                    msg = "update available (%s)" % x.get("reason", "")
+                else:
+                    msg = "up to date — existing copy reused"
+                print("  %s: %s" % (name, msg))
         return 0
     # install / update need explicit consent on a terminal
     st = deps.status()
@@ -1036,8 +1044,8 @@ def dispatch(a, lang="en"):
             items = core.preview(urls)
             print(json.dumps({"items": items}, ensure_ascii=False))
             return 1 if items and all(i.get("error") for i in items) else 0
-        cmd_preview(urls, lang)
-        return 0
+        items = cmd_preview(urls, lang)
+        return 1 if items and all(i.get("error") for i in items) else 0
     if a.cmd == "search":
         rows = core.search_youtube(" ".join(a.words), a.n)
         if a.json:
