@@ -26,7 +26,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--tx);font:14.5px/1.55 var(--font);min-height:100vh}
+body{background:var(--bg);color:var(--tx);font:14.5px/1.55 var(--font);height:100vh;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,select,textarea{font:inherit;color:var(--tx);background:var(--inset);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 11px;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--acc)}
@@ -37,8 +37,8 @@ svg.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .num{font-variant-numeric:tabular-nums}
 
 /* layout */
-.shell{display:grid;grid-template-columns:216px 1fr;min-height:100vh}
-.rail{border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.shell{display:grid;grid-template-columns:234px minmax(0,1fr);height:100vh}
+.rail{border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px;height:100vh;overflow-y:auto}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px}
 .brand img{width:34px;height:34px;border-radius:8px}
 .brand b{font-size:17px;letter-spacing:.2px;display:block;line-height:1.15}
@@ -51,7 +51,27 @@ svg.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .rail .foot{margin-top:auto;padding:10px 8px 0;border-top:1px solid var(--line);color:var(--faint);font-size:12px}
 .rail .foot button{color:var(--mut);display:flex;gap:8px;align-items:center;padding:6px 0}
 .rail .foot button:hover{color:var(--tx)}
-main{padding:24px 30px 34px;max-width:1060px;width:100%;margin:0 auto}
+main{padding:22px 28px 24px;max-width:1480px;width:100%;margin:0 auto;height:100vh;overflow-y:auto;display:flex;flex-direction:column}
+main>*{flex:none}
+/* dense fill: the working area stretches to the window bottom */
+.queuewrap{display:flex;flex-direction:column;flex:1 1 auto;min-height:230px}
+#list{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:2px}
+#list .empty{height:100%;min-height:150px;display:grid;place-content:center}
+.fillcard{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#sr{flex:1 1 auto;min-height:110px;overflow-y:auto}
+#sr .empty{height:calc(100% - 14px);display:grid;place-content:center}
+.setgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.setgrid .card+.card{margin-top:0}.setgrid .span2{grid-column:1/-1}
+@media(max-width:1150px){.setgrid{grid-template-columns:1fr}}
+.railbox{margin-top:16px;border:1px solid var(--line);border-radius:var(--r);padding:12px;background:var(--panel)}
+.railbox h3{margin:0 0 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--faint)}
+.railrow{display:flex;align-items:center;gap:8px;padding:3px 0;color:var(--mut);font-size:13px}
+.railrow .dot{width:7px;height:7px;border-radius:50%;background:var(--err);flex:none}
+.railrow .dot.y{background:var(--ok)}.railrow .dot.o{background:var(--faint)}
+.railrow b{margin-left:auto;color:var(--tx);font-weight:600;font-size:12.5px;white-space:nowrap}
+.railbox .btn{width:100%;justify-content:center;margin-top:10px}
+.railbox p{margin:0;color:var(--mut);font-size:12.5px;line-height:1.9}
+.railbox kbd{font-family:var(--mono);font-size:11.5px;background:var(--inset);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--tx)}
 h1.page{font-size:22px;margin:0 0 4px;letter-spacing:-.2px}
 .sub{color:var(--mut);margin:0 0 20px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px}
@@ -130,7 +150,7 @@ table.fmt tr:hover td{background:var(--panel2)}
 .chipbtn.on{background:var(--acc-soft);border-color:var(--acc);color:var(--tx)}
 
 /* queue */
-.qhead{display:flex;align-items:baseline;gap:12px;margin:30px 0 12px}
+.qhead{display:flex;align-items:baseline;gap:12px;margin:22px 0 12px}
 .qhead h2{font-size:17px;margin:0}
 .qhead span{color:var(--mut);font-size:13px}
 .job{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px 16px;margin-bottom:9px}
@@ -165,7 +185,10 @@ table.fmt tr:hover td{background:var(--panel2)}
 .empty b{color:var(--mut);display:block;font-size:15px;margin-bottom:4px}
 
 .statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}.stat b{font-size:21px;display:block}.stat span{color:var(--mut);font-size:12.5px}@media(max-width:980px){.statgrid{grid-template-columns:repeat(2,1fr)}}
-.libgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}.libgrid .card+.card{margin-top:0}@media(max-width:980px){.libgrid{grid-template-columns:1fr}}
+.libgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:stretch;flex:1 1 auto;min-height:280px}
+.libgrid .card{display:flex;flex-direction:column;min-height:0}
+#lb,#sl2{flex:1 1 auto;min-height:0;overflow-y:auto}
+#lb .empty,#sl2 .empty{height:100%;min-height:110px;display:grid;place-content:center;margin-top:10px}.libgrid .card+.card{margin-top:0}@media(max-width:980px){.libgrid{grid-template-columns:1fr}}
 /* lists (search/library/subs) */
 .lrow{display:flex;gap:14px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
 .lrow:last-child{border-bottom:0}
@@ -200,7 +223,12 @@ table.fmt tr:hover td{background:var(--panel2)}
 .depsizes .r .n{margin-left:auto;color:var(--tx);font-weight:650;white-space:nowrap}
 .snapnote{border:1px solid var(--acc);background:var(--acc-soft);border-radius:var(--r-sm);padding:10px 12px;color:var(--tx);font-size:13.5px;margin:12px 0}
 @media(max-width:820px){
-  .shell{grid-template-columns:1fr}
+  body{height:auto;overflow:auto}
+  .shell{grid-template-columns:1fr;height:auto}
+  .railbox{display:none}
+  main{height:auto;overflow:visible}
+  #list,#sr,#lb,#sl2{overflow:visible}
+  .libgrid{min-height:0}
   .rail{flex-direction:row;align-items:center;height:auto;position:static;border-right:0;border-bottom:1px solid var(--line);padding:12px;overflow-x:auto}
   .brand{padding:0 10px 0 0}.brand small{display:none}
   .navitem{width:auto;white-space:nowrap}.rail .foot{display:none}
@@ -215,6 +243,13 @@ table.fmt tr:hover td{background:var(--panel2)}
   <aside class="rail">
     <div class="brand"><img src="/icon.svg" alt=""><div><b>__APP__</b><small id="ver"></small></div></div>
     <nav id="nav" aria-label="Sections"></nav>
+    <div class="railbox" id="rail-engine"><h3>Engine</h3><div id="rail-deps"></div>
+      <button class="btn small" onclick="go('settings')">Settings &amp; health</button></div>
+    <div class="railbox"><h3>Queue</h3><div id="rail-q"></div></div>
+    <div class="railbox"><h3>Shortcuts</h3>
+      <p><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>4</kbd> switch tab<br>
+      <kbd>Ctrl</kbd>+<kbd>Enter</kbd> preview links<br>
+      Drag links or a .txt list anywhere</p></div>
     <div class="foot">
       <button id="updb" style="display:none"></button>
       <button onclick="theme()" id="themebtn"></button>
@@ -263,6 +298,23 @@ function theme(){const t=document.documentElement.dataset.theme=='dark'?'light':
 function themeBtn(){const d=document.documentElement.dataset.theme=='dark';$('themebtn').innerHTML=ic(d?'sun':'moon')+(d?'Light theme':'Dark theme')}
 function nav(activeCount){$('nav').innerHTML=TABS.map(([k,l,i])=>`<button class="navitem ${cur==k?'on':''}" onclick="go('${k}')" aria-current="${cur==k}">${ic(i)}${l}${k=='download'&&activeCount?`<span class="badge">${activeCount}</span>`:''}</button>`).join('')}
 function go(t){cur=t;render()}
+function railStatus(){
+ const d=cfg.deps||{},el=$('rail-deps');if(!el)return;
+ const row=(label,ok,val,opt)=>`<div class="railrow"><span class="dot ${ok?'y':opt?'o':''}"></span>${label}<b>${esc(val||(ok?'ready':'missing'))}</b></div>`;
+ el.innerHTML=row('ffmpeg',d.ffmpeg&&d.ffmpeg.found,d.ffmpeg&&d.ffmpeg.version)
+  +row('yt-dlp',d.yt_dlp&&d.yt_dlp.found,d.yt_dlp&&d.yt_dlp.effective_version)
+  +row('spotdl',d.spotdl&&d.spotdl.found,d.spotdl&&d.spotdl.version,true)
+  +(cfg.outdir?`<div class="railrow" style="margin-top:6px"><span class="dot o"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(cfg.outdir)}">${esc(cfg.outdir)}</span></div>`:'');
+}
+function railQueue(s){
+ const el=$('rail-q');if(!el)return;
+ const act=s.filter(j=>['queued','downloading','processing','scheduled','paused'].includes(j.state)).length;
+ const done=s.filter(j=>j.state=='done').length;
+ const bad=s.filter(j=>['error','cancelled'].includes(j.state)).length;
+ el.innerHTML=`<div class="railrow"><span class="dot ${act?'y':'o'}"></span>Active<b>${act}</b></div>
+  <div class="railrow"><span class="dot ${done?'y':'o'}"></span>Done<b>${done}</b></div>
+  <div class="railrow"><span class="dot ${bad?'':'o'}"></span>Failed<b>${bad}</b></div>`;
+}
 
 /* ---------- shared download options ---------- */
 function optsHTML(){
@@ -398,12 +450,13 @@ function render(){
    <div class="msg" id="msg"></div>
    <div id="an"></div>
   </div>
+  <div class="queuewrap">
   <div class="qhead"><h2>Queue</h2><span id="sum"></span><span class="sp"></span>
     <button class="btn small ghost" onclick="post('/api/clear').then(pollNow)">Clear finished</button></div>
-  <div id="list"></div>`;
+  <div id="list"></div></div>`;
  if(cur=='search')M.innerHTML=`
   <h1 class="page">Search YouTube</h1><p class="sub">Find a video, then add it with the options below.</p>
-  <div class="card">
+  <div class="card fillcard">
    <div class="row" style="margin:0"><input id="sq" style="flex:1" placeholder="Search…" onkeydown="if(event.key=='Enter')search()">
    <button class="btn primary" onclick="search()">${ic('search')} Search</button></div>
    <div id="sr"><div class="empty" style="margin-top:14px"><b>Search YouTube without leaving Tuneget</b>Type a title, channel or topic above — results show thumbnails and durations, and one click queues the download with the options below.</div></div>${optsHTML()}<div class="msg" id="msg"></div>
@@ -432,11 +485,16 @@ function render(){
     <button class="btn" onclick="go('settings')">Settings &amp; health</button></div></div>`;
  if(cur=='settings')M.innerHTML=`
   <h1 class="page">Settings & health</h1><p class="sub">Engine status, self test, and the fixes for when YouTube asks questions.</p>
+  <div class="setgrid">
   <div class="card"><div class="row" style="margin:0"><b>Engine</b><span class="sp"></span>
     <button class="btn small ghost" onclick="render()">Refresh</button></div>
     <div class="pills" id="hp" style="margin-top:14px"></div>
     <p class="hint">ffmpeg is needed for mp3 conversion, merging best video+audio, chapters and embedded subtitles. It is <b>not bundled</b> with Tuneget, so the program stays small.</p></div>
-  <div class="card"><div class="row" style="margin:0"><b>Dependencies</b><span class="sp"></span>
+  <div class="card"><div class="row" style="margin:0"><b>Self test</b><span class="sp"></span>
+    <button class="btn primary" id="stb" onclick="stRun()">Run self test</button></div>
+    <p class="hint">Real tiny downloads: a video, a 2-item playlist, an mp3, a subtitle, chapters and a Spotify track.</p>
+    <div id="str"></div></div>
+  <div class="card span2"><div class="row" style="margin:0"><b>Dependencies</b><span class="sp"></span>
     <label class="chk"><input type="checkbox" id="depsauto" onchange="depsAuto(this)"> Update automatically</label></div>
     <div id="depsbox"><p class="hint">Checking…</p></div>
     <div class="row mt">
@@ -446,10 +504,6 @@ function render(){
     <div class="row mt"><input id="depspath" style="flex:1;min-width:0" placeholder="…or path to an existing ffmpeg binary">
     <button class="btn" onclick="depsCustom()">Use this ffmpeg</button></div>
     <div class="msg" id="depsmsg"></div></div>
-  <div class="card"><div class="row" style="margin:0"><b>Self test</b><span class="sp"></span>
-    <button class="btn primary" id="stb" onclick="stRun()">Run self test</button></div>
-    <p class="hint">Real tiny downloads: a video, a 2-item playlist, an mp3, a subtitle, chapters and a Spotify track.</p>
-    <div id="str"></div></div>
   <div class="card"><b>When YouTube says “confirm you're not a bot”</b>
     <p class="hint" style="margin:4px 0 12px">Give Tuneget your browser cookies. They stay on this computer and are only sent to YouTube.</p>
     <div class="row" style="margin:0"><input id="ckb" style="flex:1" placeholder="Browser name: chrome, firefox, edge, brave">
@@ -462,7 +516,7 @@ function render(){
   <div class="card"><b>Media server</b>
     <p class="hint" style="margin:4px 0 12px">Set JELLYFIN_URL + JELLYFIN_TOKEN (or PLEX_URL + PLEX_TOKEN) before starting Tuneget; the library refreshes when a batch finishes.</p>
     <div class="row" style="margin:0"><button class="btn" onclick="mr('jellyfin')">Refresh Jellyfin</button>
-    <button class="btn" onclick="mr('plex')">Refresh Plex</button></div></div>`;
+    <button class="btn" onclick="mr('plex')">Refresh Plex</button></div></div></div>`;
  syncBr();
  if(cur=='library'){libLoad();subsLoad()}
  if(cur=='settings'){health();stPoll();depsLoad()}
@@ -586,7 +640,7 @@ async function search(){
 }
 async function libLoad(){
  const r=await get('/api/history');const it=r.items||[];
- if($('st-count')){$('st-count').textContent=it.length;$('st-size').textContent=fmtB(it.reduce((a,h)=>a+(h.size||0),0));$('st-audio').textContent=it.filter(h=>h.mode=='audio').length}
+ if($('st-count')){$('st-count').textContent=it.length;$('st-size').textContent=fmtB(it.reduce((a,h)=>a+(h.size||0),0))||'0 KB';$('st-audio').textContent=it.filter(h=>h.mode=='audio').length}
  $('lb').innerHTML=(r.items||[]).length?r.items.map(h=>`<div class="lrow">
    <div class="t"><b>${esc(h.title)}</b><small>${new Date(h.done_at*1000).toLocaleString()} · ${fmtB(h.size)} · ${esc(h.mode||'')}</small>
    <small class="mono" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h.file||'')}</small></div>
@@ -680,6 +734,7 @@ async function pollNow(){
     s.filter(j=>j.state=='done'&&!lastDone.has(j.id)).forEach(j=>new Notification('Tuneget — download finished',{body:j.title}));
   }
   lastDone=doneNow;firstPoll=false;
+  railQueue(s);
   const list=$('list');if(!list)return;
   if(!s.length){list.innerHTML='<div class="empty"><b>Queue is empty</b>Paste a link above and press Preview.</div>';$('sum').textContent=''}
   else{const done=s.filter(j=>j.state=='done').length;
@@ -892,7 +947,7 @@ async function updPoll(){
  document.documentElement.dataset.theme=h.get('theme')||localStorage.getItem('th')||'dark';
  if(h.get('tab'))cur=h.get('tab');
  cfg=await get('/api/config');
- $('ver').textContent='v'+cfg.version;
+ $('ver').textContent='v'+cfg.version;railStatus();railQueue([]);
  $('ffmpeg-note').textContent=cfg.ffmpeg?'':'ffmpeg not found — see Settings';
  render();pollLoop();setTimeout(updCheck,1500);setTimeout(depsFirstRun,600);
 })();

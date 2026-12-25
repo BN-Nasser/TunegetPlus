@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.4 — 2026-12-25 (dense premium layout, no empty voids)
+- The window now fills itself at any size: content widens from a narrow
+  1060px column to the full width (max 1480px), the Queue stretches to
+  the bottom of the window and scrolls inside its own panel, Search
+  results and Library lists do the same, and empty states sit centred
+  inside their panel instead of leaving a dead band under the page.
+  Settings becomes a dense two-column grid (Dependencies full width)
+  instead of one narrow column. The sidebar gains live Engine status
+  (ffmpeg / yt-dlp / spotdl + save folder), a Queue summary and a
+  Shortcuts box, so it is no longer mostly empty. Verified with real
+  screenshots of all four tabs at 1600x1000 (dark + light) and
+  1280x800 / 900x800: content reaches the window bottom, no clipping.
+- No feature removed or moved out of reach; every control is where it
+  was. Icon, external heavy libraries, own desktop window,
+  blank-window fix (network-status plug, dummy GIO proxy resolver,
+  no_proxy) and icon-launch fix (Exec=tuneget) unchanged.
+
 ## 1.7.3 — 2026-12-25 (smaller dependency install, honest Snap sizes)
 - ffprobe is optional and no longer installed by default. Audit: no
   Tuneget feature used it — merging, mp3/m4a/opus, chapters (embed and

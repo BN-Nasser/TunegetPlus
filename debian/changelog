@@ -1,3 +1,13 @@
+tunegetplus (1.7.4) noble; urgency=medium
+
+  * Dense premium layout with no empty voids: content uses the full
+    window width (max 1480px), the Queue / Search / Library panels
+    stretch to the window bottom and scroll internally, Settings is a
+    two-column grid, and the sidebar shows live Engine status, a Queue
+    summary and shortcuts. No feature removed.
+
+ -- Mohamed Nasser <bn-nasser@users.noreply.github.com>  Fri, 25 Dec 2026 13:30:00 +0200
+
 tunegetplus (1.7.3) noble; urgency=medium
 
   * ffprobe is optional and no longer installed by default (no feature
