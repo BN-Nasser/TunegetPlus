@@ -19,7 +19,7 @@ jobs:
           cache: gradle
       - name: Make gradlew executable
         working-directory: mobile/android
-        run: chmod +x gradlew
+        run: curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.2.1/gradle/wrapper/gradle-wrapper.jar && chmod +x gradlew
       - name: Build debug APK
         working-directory: mobile/android
         run: ./gradlew assembleDebug --stacktrace
