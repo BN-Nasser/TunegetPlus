@@ -22,27 +22,27 @@ jobs:
       - run: cp ../tunegetplus_*.deb .
       - uses: actions/upload-artifact@v4
         with: { name: tunegetplus-deb, path: tunegetplus_*.deb }
-      snap:
-        runs-on: ubuntu-24.04
-        steps:
-          - uses: actions/checkout@v4
-          - uses: canonical/action-build@v1
-            id: build
-          - name: Smoke test snap
-            run: |
-              sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
-              snap run tuneget.tuneget-cli --version
-          - uses: actions/upload-artifact@v4
-            with: { name: tuneget-snap, path: "${{ steps.build.outputs.snap }}" }
-      release-assets:
-        if: startsWith(github.ref, 'refs/tags/v')
-        needs: [deb, snap]
-        runs-on: ubuntu-24.04
-        steps:
-          - uses: actions/download-artifact@v4
-            with: { path: dist }
-          - uses: softprops/action-gh-release@v2
-            with:
-              files: |
-                dist/**/*.deb
-                dist/**/*.snap
+          snap:
+          runs-on: ubuntu-24.04
+          steps:
+            - uses: actions/checkout@v4
+            - uses: canonical/action-build@v1
+              id: build
+            - name: Smoke test snap
+              run: |
+                sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
+                snap run tuneget.tuneget-cli --version
+            - uses: actions/upload-artifact@v4
+              with: { name: tuneget-snap, path: "${{ steps.build.outputs.snap }}" }
+        release-assets:
+          if: startsWith(github.ref, 'refs/tags/v')
+          needs: [deb, snap]
+          runs-on: ubuntu-24.04
+          steps:
+            - uses: actions/download-artifact@v4
+              with: { path: dist }
+            - uses: softprops/action-gh-release@v2
+              with:
+                files: |
+                  dist/**/*.deb
+                  dist/**/*.snap
