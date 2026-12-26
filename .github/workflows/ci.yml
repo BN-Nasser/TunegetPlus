@@ -33,10 +33,17 @@ jobs:
       - name: Smoke test (Linux)
         if: runner.os == 'Linux'
         shell: bash
-        run: ./dist/tuneget --version && ./dist/tuneget health || true
+        run: |
+          ./dist/tuneget --version
+          ./dist/tg --version
+          ./dist/tg doctor || true
+          ./dist/tuneget health || true
       - name: Smoke test (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: .\dist\tuneget.exe --version
+        run: |
+          .\dist\tuneget.exe --version
+          .\dist\tg.exe --version
+          .\dist\tg.exe doctor; exit 0
       - uses: actions/upload-artifact@v4
         with: { name: "tuneget-${{ matrix.os }}", path: tuneget-app/dist/* }

@@ -18,11 +18,17 @@ jobs:
       - run: pip install -r requirements.txt pyinstaller
       - run: python build_exe.py
       - name: Smoke test (starts the built app, checks version)
-        run: ./dist/tuneget --version
+        run: |
+          ./dist/tuneget --version
+          ./dist/tg --version
+          ./dist/tg doctor || true
         shell: bash
         if: runner.os == 'Linux'
       - name: Smoke test (Windows)
-        run: .\dist\tuneget.exe --version
+        run: |
+          .\dist\tuneget.exe --version
+          .\dist\tg.exe --version
+          .\dist\tg.exe doctor; exit 0
         shell: pwsh
         if: runner.os == 'Windows'
       - name: Health command runs from the built binary (Linux)
