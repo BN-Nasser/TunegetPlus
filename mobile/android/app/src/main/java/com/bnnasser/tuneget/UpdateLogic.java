@@ -76,7 +76,7 @@ public final class UpdateLogic {
         switch (route) {
             case "update": case "paste": case "search":
             case "queue": case "download": case "library":
-            case "settings":
+            case "settings": case "spotify":
                 return route;
             default:
                 return "";

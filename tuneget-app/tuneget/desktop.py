@@ -166,6 +166,23 @@ class _Api:
         webbrowser.open(self.url)
         return True
 
+    def pick_folder(self, initial=""):
+        """Native folder picker for the Spotify base folder (and any
+        save folder). Returns the chosen path, or None if cancelled /
+        unavailable -- the UI then keeps its editable path field."""
+        try:
+            import webview
+            dialog = getattr(webview, "FOLDER_DIALOG", None)
+            if dialog is None:
+                dialog = webview.FileDialog.FOLDER
+            result = self.window.create_file_dialog(
+                dialog, directory=initial or "")
+            if result:
+                return str(result[0])
+        except Exception:
+            pass
+        return None
+
 
 def _watchdog(window, url, checks=6, interval=2.0):
     """Swap a WebKit portal error page for our clear error screen.

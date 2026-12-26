@@ -1,12 +1,13 @@
 {
   "name": "tuneget-mobile",
-  "version": "1.7.6",
+  "version": "1.7.7",
   "private": true,
   "description": "Tuneget+ for Android — premium mobile downloader",
   "scripts": {
     "sync": "cap sync android",
     "open": "cap open android",
-    "build:apk": "cd android && ./gradlew assembleDebug"
+    "build:apk": "cd android && ./gradlew assembleDebug",
+    "test": "node tests/spotify_logic.test.js"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

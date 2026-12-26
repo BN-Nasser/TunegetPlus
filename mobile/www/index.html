@@ -96,6 +96,38 @@ nav button.on{color:var(--acc)}
  font-size:13.5px;line-height:1.65;margin:14px 0;overflow-wrap:anywhere}
 .updbtns{display:flex;gap:10px;margin-top:14px}.updbtns .btn{flex:1}
 .updbtns .btn.main{flex:1.6}
+
+/* Spotify tab */
+textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:13px 14px;font-size:14px;outline:none;font-family:inherit;resize:vertical;min-height:74px}
+textarea:focus{border-color:var(--acc)}
+.storagehero{display:flex;gap:13px;align-items:center;background:linear-gradient(135deg,var(--panel2),var(--panel));border:1px solid var(--acc);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.storagehero .fic{width:48px;height:48px;border-radius:14px;background:var(--acc);color:var(--acc-tx);display:grid;place-items:center;font-size:23px;flex:none}
+.storagehero .lab{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--acc)}
+.storagehero .path{font-size:16.5px;font-weight:750;overflow-wrap:anywhere;line-height:1.35}
+.storagehero .note{font-size:12px;color:var(--mut);line-height:1.55;margin-top:2px}
+.sppl{display:flex;gap:13px;padding:14px 0;border-bottom:1px solid var(--line)}
+.sppl:last-child{border-bottom:0}
+.sppl .cover{width:74px;height:74px;border-radius:13px;object-fit:cover;background:var(--panel2);flex:none;border:1px solid var(--line)}
+.sppl .body{flex:1;min-width:0}
+.sppl .ttl{font-size:15px;font-weight:750;line-height:1.35;overflow-wrap:anywhere}
+.folderrow{display:flex;align-items:center;gap:8px;margin-top:9px;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:5px 6px 5px 12px}
+[dir=rtl] .folderrow{padding:5px 12px 5px 6px}
+.folderrow .fic2{color:var(--acc);font-size:16px;flex:none}
+.folderrow input{flex:1;min-width:0;background:transparent;border:0;color:var(--tx);font-size:14px;font-weight:650;padding:8px 2px;outline:none;font-family:inherit}
+.folderrow .ren{font-size:11px;color:var(--acc);font-weight:700;flex:none;padding-inline-end:6px}
+.sppl .dest{font-size:11.5px;color:var(--mut);margin-top:7px;overflow-wrap:anywhere;line-height:1.5}
+.sppl .dest b{color:var(--tx)}
+.sppl .actions{display:flex;gap:8px;margin-top:10px;align-items:center}
+.sppl .st{margin-top:8px}
+.badge.sp{color:#1db954;border-color:#1db954}
+nav button{font-size:11px}
+#tab-spotify .card{padding:14px;margin-bottom:10px}
+#tab-spotify .btn{padding:11px 14px}
+#tab-spotify textarea{min-height:56px;padding:11px 13px}
+#tab-spotify .storagehero{padding:13px 14px;margin-bottom:10px}
+#tab-spotify .chip{padding:6px 11px;font-size:12.5px}
+#tab-spotify .card h2{margin-bottom:9px}
+.sppl{padding:11px 0}.sppl .cover{width:64px;height:64px}
 </style>
 </head>
 <body>
@@ -149,6 +181,47 @@ nav button.on{color:var(--acc)}
   </div>
 </section>
 
+<!-- SPOTIFY -->
+<section class="tab" id="tab-spotify">
+  <div class="storagehero">
+    <div class="fic">▣</div>
+    <div style="flex:1;min-width:0">
+      <div class="lab" data-i="spStorageFirst">1 · Storage folder — chosen first</div>
+      <div class="path" id="spBasePath">Downloads/Tuneget</div>
+      <div class="note" data-i="spStorageNote">Saved on this phone, changeable anytime. Each playlist gets its own folder inside, named after it.</div>
+    </div>
+  </div>
+  <div class="row" style="margin-bottom:10px">
+    <button class="btn ghost" id="spPickFolder" data-i="spChooseFolder">Choose folder…</button>
+    <button class="btn ghost" id="spResetFolder" data-i="spDefaultFolder">Downloads/Tuneget</button>
+  </div>
+
+  <div class="card">
+    <h2><span data-i="spTitle">2 · Spotify playlists</span> <span class="badge sp">Spotify</span></h2>
+    <label data-i="spLinksLabel">Paste playlist links — one per line, or share to Tuneget+</label>
+    <textarea id="spLinks" rows="2" placeholder="https://open.spotify.com/playlist/… (one per line)" autocomplete="off"></textarea>
+    <div style="height:10px"></div>
+    <div class="row">
+      <button class="btn ghost" id="spPaste" data-i="paste">Paste</button>
+      <button class="btn" id="spAdd" data-i="spAdd">Add playlists</button>
+    </div>
+    <div style="height:14px"></div>
+    <label data-i="format">Format · bitrate</label>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+      <div class="chips" id="spFmtChips"></div>
+      <div class="chips" id="spBrChips"></div>
+    </div>
+    <div class="meta" style="margin-top:10px" data-i="spHowNote">Each playlist gets its own folder automatically. Rename it anytime — even while downloading.</div>
+  </div>
+
+  <div class="card">
+    <h2><span data-i="spYourPlaylists">Your playlists</span> <span class="badge" id="spCount">0</span></h2>
+    <div id="spList"><div class="empty"><span class="big">♫</span><span data-i="spEmpty">No Spotify playlists yet.<br>Paste links above — Tuneget organizes the folders for you.</span></div></div>
+    <div style="height:14px"></div>
+    <button class="btn" id="spDownloadAll" data-i="spDownloadAll">Download all playlists</button>
+  </div>
+</section>
+
 <!-- SEARCH -->
 <section class="tab" id="tab-search">
   <div class="card">
@@ -191,6 +264,8 @@ nav button.on{color:var(--acc)}
     <h2 data-i="downloads">Downloads</h2>
     <div class="setrow"><div class="grow"><div class="name" data-i="folder">Save folder</div><div class="desc" id="folderDesc">Downloads/Tuneget</div></div>
       <button class="btn ghost small" id="folderBtn" data-i="change">Change</button></div>
+    <div class="setrow"><div class="grow"><div class="name" data-i="spDefaultFolder">Downloads/Tuneget</div><div class="desc" data-i="folderResetDesc">Back to the default storage folder</div></div>
+      <button class="btn ghost small" id="folderResetBtn" data-i="reset">Reset</button></div>
     <div class="setrow"><div class="grow"><div class="name" data-i="wifi">Wi-Fi only</div><div class="desc" data-i="wifiDesc">Wait for Wi-Fi before downloading</div></div>
       <button class="switch" data-set="wifiOnly"><i></i></button></div>
     <div class="setrow"><div class="grow"><div class="name" data-i="notify">Notifications</div><div class="desc" data-i="notifyDesc">Progress and finished alerts</div></div>
@@ -209,7 +284,7 @@ nav button.on{color:var(--acc)}
     <div style="height:12px"></div>
     <button class="btn ghost" id="updateEngineBtn" data-i="updateEngine">Check engine updates</button>
     <div style="height:10px"></div>
-    <div class="meta"><span id="appVerLine">Tuneget+ Mobile 1.7.6</span> · <span data-i="sameEngine">Same engine as desktop</span></div>
+    <div class="meta"><span id="appVerLine">Tuneget+ Mobile 1.7.7</span> · <span data-i="sameEngine">Same engine as desktop</span></div>
   </div>
 
   <div class="card" id="appUpdateCard">
@@ -233,6 +308,7 @@ nav button.on{color:var(--acc)}
 
 <nav id="bottomNav">
   <button class="on" data-tab="download"><span class="ic">↓</span><span data-i="navDl">Download</span></button>
+  <button data-tab="spotify"><span class="ic">♫</span><span data-i="navSpotify">Spotify</span></button>
   <button data-tab="search"><span class="ic">⌕</span><span data-i="navSearch">Search</span></button>
   <button data-tab="library"><span class="ic">▦</span><span data-i="navLib">Library</span></button>
   <button data-tab="settings"><span class="ic">⚙</span><span data-i="navSet">Settings</span></button>
@@ -247,18 +323,21 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('tgm-'+k))??d}c
 const S=Object.assign({theme:'graphite',accent:'#e8a33d',lang:'en',mode:'video',quality:'best',fmt:'mp3',br:'192',parallel:2,wifiOnly:false,notify:true,subs:false,sponsor:false,folder:'Downloads/Tuneget',appAutoCheck:true,appNotify:true,appInterval:24,appSkipped:'',appRemindAfter:0,appLastCheck:0,appNotified:''},store.get('settings',{}));
 let library=store.get('library',[]), jobs=[], previewData=null;
 const I18N={
-en:{tagline:'Video, playlists & audio — premium',dlTitle:'Download',linkLabel:'YouTube / Spotify link, or share to Tuneget+',paste:'Paste',video:'Video',audio:'Audio',quality:'Quality',format:'Format · bitrate',preview:'Preview',download:'Download',queue:'Queue',queueEmpty:'Nothing downloading yet.<br>Paste a link above to start.',searchTitle:'Search YouTube',search:'Search',library:'Library',libEmpty:'Downloads you finish will live here.',appearance:'Appearance',theme:'Theme',accent:'Accent color',language:'Language',downloads:'Downloads',folder:'Save folder',change:'Change',wifi:'Wi-Fi only',wifiDesc:'Wait for Wi-Fi before downloading',notify:'Notifications',notifyDesc:'Progress and finished alerts',parallel:'Parallel downloads',parallelDesc:'How many at once',subs:'Subtitles',subsDesc:'Embed when available (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'Skip sponsor segments',engine:'Engine',updateEngine:'Check engine updates',sameEngine:'Same engine as desktop',navDl:'Download',navSearch:'Search',navLib:'Library',navSet:'Settings',appUpdate:'App update',checkUpdate:'Check for updates now',autoCheck:'Check automatically',autoCheckDesc:'On launch and in the background (Android may defer background checks)',updNotify:'Update notification',updNotifyDesc:'Outside the app; tapping it opens the update screen',updInterval:'Check interval',widgetHint:'Home-screen widget: long-press your home screen, add the Tuneget widget for paste link, search and queue status.'},
-ar:{tagline:'فيديو وقوائم وصوت — premium',dlTitle:'التنزيل',linkLabel:'لينك يوتيوب / سبوتيفاي، أو شارك لـ Tuneget+',paste:'لصق',video:'فيديو',audio:'صوت',quality:'الجودة',format:'الصيغة · الجودة',preview:'معاينة',download:'نزّل',queue:'القائمة',queueEmpty:'مفيش تنزيل شغال.<br>الصق لينك فوق وابدأ.',searchTitle:'بحث يوتيوب',search:'ابحث',library:'المكتبة',libEmpty:'اللي تنزّله هيظهر هنا.',appearance:'المظهر',theme:'السمة',accent:'لون التمييز',language:'اللغة',downloads:'التنزيلات',folder:'مجلد الحفظ',change:'غيّر',wifi:'Wi-Fi بس',wifiDesc:'استنى الـWi-Fi قبل التنزيل',notify:'الإشعارات',notifyDesc:'تنبيه بالتقدم والانتهاء',parallel:'تنزيلات متوازية',parallelDesc:'كام واحد في نفس الوقت',subs:'الترجمة',subsDesc:'ضمّنها لو متاحة (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'تخطّي مقاطع الرعاية',engine:'المحرك',updateEngine:'فحص تحديثات المحرك',sameEngine:'نفس محرك نسخة الكمبيوتر',navDl:'تنزيل',navSearch:'بحث',navLib:'مكتبة',navSet:'إعدادات',appUpdate:'تحديث التطبيق',checkUpdate:'افحص التحديثات دلوقتي',autoCheck:'فحص تلقائي',autoCheckDesc:'عند الفتح وفي الخلفية (أندرويد ممكن يأجل فحص الخلفية)',updNotify:'إشعار التحديث',updNotifyDesc:'بره التطبيق؛ دوس عليه يفتح شاشة التحديث',updInterval:'كل قد إيه يفحص',widgetHint:'ودجت الشاشة الرئيسية: دوس مطول على الشاشة وضيف ودجت Tuneget للصق لينك والبحث وحالة القائمة.'}};
+en:{tagline:'Video, playlists & audio — premium',dlTitle:'Download',linkLabel:'YouTube / Spotify link, or share to Tuneget+',paste:'Paste',video:'Video',audio:'Audio',quality:'Quality',format:'Format · bitrate',preview:'Preview',download:'Download',queue:'Queue',queueEmpty:'Nothing downloading yet.<br>Paste a link above to start.',searchTitle:'Search YouTube',search:'Search',library:'Library',libEmpty:'Downloads you finish will live here.',appearance:'Appearance',theme:'Theme',accent:'Accent color',language:'Language',downloads:'Downloads',folder:'Save folder',change:'Change',wifi:'Wi-Fi only',wifiDesc:'Wait for Wi-Fi before downloading',notify:'Notifications',notifyDesc:'Progress and finished alerts',parallel:'Parallel downloads',parallelDesc:'How many at once',subs:'Subtitles',subsDesc:'Embed when available (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'Skip sponsor segments',engine:'Engine',updateEngine:'Check engine updates',sameEngine:'Same engine as desktop',navDl:'Download',navSearch:'Search',navLib:'Library',navSet:'Settings',appUpdate:'App update',checkUpdate:'Check for updates now',autoCheck:'Check automatically',autoCheckDesc:'On launch and in the background (Android may defer background checks)',updNotify:'Update notification',updNotifyDesc:'Outside the app; tapping it opens the update screen',updInterval:'Check interval',widgetHint:'Home-screen widget: long-press your home screen, add the Tuneget widget for paste link, search and queue status.',navSpotify:'Spotify',reset:'Reset',folderResetDesc:'Back to the default storage folder',spStorageFirst:'1 · Storage folder — chosen first',spStorageNote:'Saved on this phone, changeable anytime. Each playlist gets its own folder inside, named after it.',spChooseFolder:'Choose folder…',spDefaultFolder:'Downloads/Tuneget',spTitle:'2 · Spotify playlists',spLinksLabel:'Paste playlist links — one per line, or share to Tuneget+',spAdd:'Add playlists',spHowNote:'Each playlist gets its own folder automatically. Rename it anytime — even while downloading.',spYourPlaylists:'Your playlists',spEmpty:'No Spotify playlists yet.<br>Paste links above — Tuneget organizes the folders for you.',spDownloadAll:'Download all playlists',spFolderName:'Folder name — rename anytime, even while downloading',spTracks:'tracks',spLoading:'Reading playlist…',spPreviewApp:'Preview loads inside the app — folder name is editable now',spCapped:'Spotify preview shows the first 100 tracks',spDownload:'Download',spQueued:'queued',spDone:'done',spAdded:'playlists added',spDup:'already added',spNoLinks:'No Spotify links found',spStorageSaved:'Storage folder saved',spStorageDefault:'Using Downloads/Tuneget',spRenamed:'Folder renamed',spRenameMoved:'finished tracks moved',spRenameFollow:'the rest will follow into the new folder',spRenameFail:'could not move finished tracks — new tracks still use the new name',spAllQueued:'All playlists queued, grouped by folder'},
+ar:{tagline:'فيديو وقوائم وصوت — premium',dlTitle:'التنزيل',linkLabel:'لينك يوتيوب / سبوتيفاي، أو شارك لـ Tuneget+',paste:'لصق',video:'فيديو',audio:'صوت',quality:'الجودة',format:'الصيغة · الجودة',preview:'معاينة',download:'نزّل',queue:'القائمة',queueEmpty:'مفيش تنزيل شغال.<br>الصق لينك فوق وابدأ.',searchTitle:'بحث يوتيوب',search:'ابحث',library:'المكتبة',libEmpty:'اللي تنزّله هيظهر هنا.',appearance:'المظهر',theme:'السمة',accent:'لون التمييز',language:'اللغة',downloads:'التنزيلات',folder:'مجلد الحفظ',change:'غيّر',wifi:'Wi-Fi بس',wifiDesc:'استنى الـWi-Fi قبل التنزيل',notify:'الإشعارات',notifyDesc:'تنبيه بالتقدم والانتهاء',parallel:'تنزيلات متوازية',parallelDesc:'كام واحد في نفس الوقت',subs:'الترجمة',subsDesc:'ضمّنها لو متاحة (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'تخطّي مقاطع الرعاية',engine:'المحرك',updateEngine:'فحص تحديثات المحرك',sameEngine:'نفس محرك نسخة الكمبيوتر',navDl:'تنزيل',navSearch:'بحث',navLib:'مكتبة',navSet:'إعدادات',appUpdate:'تحديث التطبيق',checkUpdate:'افحص التحديثات دلوقتي',autoCheck:'فحص تلقائي',autoCheckDesc:'عند الفتح وفي الخلفية (أندرويد ممكن يأجل فحص الخلفية)',updNotify:'إشعار التحديث',updNotifyDesc:'بره التطبيق؛ دوس عليه يفتح شاشة التحديث',updInterval:'كل قد إيه يفحص',widgetHint:'ودجت الشاشة الرئيسية: دوس مطول على الشاشة وضيف ودجت Tuneget للصق لينك والبحث وحالة القائمة.',navSpotify:'سبوتيفاي',reset:'رجّع',folderResetDesc:'ارجع لمجلد التخزين الافتراضي',spStorageFirst:'١ · مجلد التخزين — اختاره الأول',spStorageNote:'محفوظ على الموبايل وتقدر تغيّره في أي وقت. كل قائمة هيتعملها فولدر لوحدها جوّه، باسم القائمة تلقائيًا.',spChooseFolder:'اختار مجلد…',spDefaultFolder:'Downloads/Tuneget',spTitle:'٢ · قوائم سبوتيفاي',spLinksLabel:'الصق لينك قائمة أو ألبوم واحد أو كذا لينك — كل لينك في سطر، أو شاركهم لـ Tuneget+',spAdd:'ضيف القوائم',spHowNote:'كل قائمة بتنزّل في فولدرها تلقائيًا. غيّر اسم الفولدر في أي وقت — حتى أثناء التنزيل: اللي خلص بيتنقل، والباقي بيكمل في الجديد.',spYourPlaylists:'قوائمك',spEmpty:'لسه مفيش قوائم سبوتيفاي.<br>الصق اللينكات فوق — وTuneget هينظّم الفولدرات لوحده.',spDownloadAll:'نزّل كل القوائم',spFolderName:'اسم الفولدر — غيّره في أي وقت، حتى أثناء التنزيل',spTracks:'أغنية',spLoading:'بيقرا القائمة…',spPreviewApp:'المعاينة بتشتغل جوه التطبيق — اسم الفولدر تقدر تغيّره دلوقتي',spCapped:'معاينة سبوتيفاي بتعرض أول ١٠٠ أغنية',spDownload:'نزّل',spQueued:'في الانتظار',spDone:'خلص',spAdded:'قائمة اتضافت',spDup:'موجودة أصلًا',spNoLinks:'مفيش لينكات سبوتيفاي',spStorageSaved:'مجلد التخزين اتحفظ',spStorageDefault:'بنستخدم Downloads/Tuneget',spRenamed:'اسم الفولدر اتغيّر',spRenameMoved:'أغنية خلصت واتنقلت',spRenameFollow:'والباقي هيكمل في الفولدر الجديد',spRenameFail:'معرفناش ننقل اللي خلص — الجديد هينزّل بالاسم الجديد',spAllQueued:'كل القوائم اتحطت في الانتظار، متجمعة حسب الفولدر'}};
+const escHtmlEarly=s=>String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
 function save(){store.set('settings',S)}
 function applyLang(){const d=I18N[S.lang];$$('[data-i]').forEach(e=>{if(d[e.dataset.i])e.innerHTML=d[e.dataset.i]});
  document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
- $$('#langSeg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===S.lang));if(typeof renderAppUpdateCard==='function')renderAppUpdateCard()}
+ $$('#langSeg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===S.lang));if(typeof renderAppUpdateCard==='function')renderAppUpdateCard();if(typeof renderSpotify==='function')renderSpotify()}
 function chips(el,vals,cur,fn){el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.className='chip'+(String(v[0])===String(cur)?' on':'');b.textContent=v[1];b.onclick=()=>{fn(v[0]);renderChips()};el.appendChild(b)})}
 function renderChips(){
  chips($('#qualityChips'),[['best','Best'],['2160','4K'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['360','360p']],S.quality,v=>{S.quality=v;save()});
  chips($('#fmtChips'),[['mp3','MP3'],['m4a','M4A'],['opus','Opus'],['best','Original']],S.fmt,v=>{S.fmt=v;save()});
  chips($('#brChips'),[['128','128k'],['192','192k'],['256','256k'],['320','320k']],S.br,v=>{S.br=v;save()});
+ chips($('#spFmtChips'),[['mp3','MP3'],['m4a','M4A'],['opus','Opus'],['best','Original']],S.fmt,v=>{S.fmt=v;save()});
+ chips($('#spBrChips'),[['128','128k'],['192','192k'],['256','256k'],['320','320k']],S.br,v=>{S.br=v;save()});
  chips($('#parallelChips'),[[1,'1'],[2,'2'],[3,'3']],S.parallel,v=>{S.parallel=v;save()});
  chips($('#accentChips'),[['#e8a33d','Amber'],['#5aa9e6','Blue'],['#7fb069','Green'],['#c77fb0','Rose'],['#e0655a','Red']],S.accent,v=>{S.accent=v;save();applyTheme()});
 }
@@ -271,12 +350,14 @@ $$('#modeSeg button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();$$(
 $$('#langSeg button').forEach(b=>b.onclick=()=>{S.lang=b.dataset.lang;save();applyLang()});
 $$('.switch').forEach(sw=>{sw.classList.toggle('on',!!S[sw.dataset.set]);sw.onclick=()=>{S[sw.dataset.set]=!S[sw.dataset.set];sw.classList.toggle('on',S[sw.dataset.set]);save();syncNativeUpdateSettings();if(sw.dataset.set==='appNotify'&&S.appNotify&&Native?.requestNotificationPermission)Native.requestNotificationPermission()}});
 $('#folderDesc').textContent=S.folder;
-$('#folderBtn').onclick=async()=>{if(Native?.pickFolder){const r=await Native.pickFolder();if(r.path){S.folder=r.path;$('#folderDesc').textContent=r.path;save()}}else toast(S.lang==='ar'?'اختيار المجلد من التطبيق نفسه':'Folder picker runs in the app')};
+$('#folderBtn').onclick=()=>pickStorageFolder();
+$('#folderResetBtn').onclick=()=>resetStorageFolder();
 $('#pasteBtn').onclick=async()=>{try{$('#url').value=await navigator.clipboard.readText()}catch(e){toast('Clipboard unavailable')}};
 function fmtDur(s){if(!s)return'';s=+s;const h=s/3600|0,m=s%3600/60|0,x=s%60;return(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(x).padStart(2,'0')}
 async function callNative(method,opts){if(!Native)throw new Error('browser');return Native[method](opts)}
 $('#previewBtn').onclick=async()=>{
  const url=$('#url').value.trim();if(!url)return toast(S.lang==='ar'?'الصق لينك الأول':'Paste a link first');
+ if(extractSpotifyLinks(url).length){goTab('spotify');addSpotifyLinks(url);$('#url').value='';return}
  $('#previewBtn').textContent='…';
  try{const r=await callNative('preview',{url});showPreview(JSON.parse(r.json))}
  catch(e){showPreview(demoPreview(url))}
@@ -295,18 +376,26 @@ $('#downloadBtn').onclick=async()=>{
  if(previewData.entries?.length){urls=$$('#plBox input:checked').map(c=>previewData.entries[+c.dataset.i].url)}
  for(const url of urls)startJob(url,previewData);
  toast(S.lang==='ar'?'اتضاف للقائمة':'Added to queue')};
-function startJob(url,pv){
- const job={id:'j'+Date.now()+Math.random().toString(36).slice(2,6),url,title:pv?.title||url,thumb:pv?.thumbnail||'',state:'queued',pct:0,speed:'',eta:''};
+function startJob(url,pv,opts={}){
+ const job={id:'j'+Date.now()+Math.random().toString(36).slice(2,6),url,title:pv?.title||url,thumb:pv?.thumbnail||pv?.thumb||'',state:'queued',pct:0,speed:'',eta:'',group:opts.group||'',playlistId:opts.playlistId||'',fileTitle:opts.fileTitle||'',mode:opts.mode||S.mode,getSubfolder:opts.getSubfolder||null,subfolder:opts.subfolder||'',onDone:opts.onDone||null};
  jobs.unshift(job);renderQueue();
- if(Native){Native.download({id:job.id,url,mode:S.mode,quality:S.quality,fmt:S.fmt,bitrate:S.br,folder:S.folder,subs:S.subs,sponsor:S.sponsor,wifiOnly:S.wifiOnly,notify:S.notify})
-   .then(()=>{job.state='done';job.pct=100;library.unshift({title:job.title,thumb:job.thumb,when:Date.now(),mode:S.mode});store.set('library',library);renderQueue();renderLib()})
-   .catch(e=>{job.state='error';job.error=e.message||'Failed';renderQueue()})}
- else{job.state='error';job.error=S.lang==='ar'?'التنزيل بيشتغل جوه التطبيق':'Downloads run inside the app';renderQueue()}}
+ if(!opts.defer)runJob(job);
+ return job}
+function runJob(job){
+ // Subfolder is read when the track STARTS, so renaming the playlist
+ // folder while earlier tracks download applies to everything queued.
+ const subfolder=job.getSubfolder?job.getSubfolder():job.subfolder;
+ job.subfolder=subfolder;
+ if(Native){job.state='downloading';renderQueue();
+  Native.download({id:job.id,url:job.url,mode:job.mode,quality:S.quality,fmt:S.fmt,bitrate:S.br,folder:S.folder,subfolder,playlistId:job.playlistId,fileTitle:job.fileTitle,subs:S.subs,sponsor:S.sponsor,wifiOnly:S.wifiOnly,notify:S.notify})
+   .then(r=>{job.state='done';job.pct=100;job.folder=r?.folder||'';if(r?.warning)toast(r.warning);library.unshift({title:job.title,thumb:job.thumb,when:Date.now(),mode:job.mode,folder:job.folder});store.set('library',library);renderQueue();renderLib();job.onDone?.(job)})
+   .catch(e=>{job.state='error';job.error=e.message||'Failed';renderQueue();job.onDone?.(job)})}
+ else{job.state='error';job.error=S.lang==='ar'?'التنزيل بيشتغل جوه التطبيق':'Downloads run inside the app';renderQueue();job.onDone?.(job)}}
 if(Native?.addListener)Native.addListener('progress',e=>{const j=jobs.find(x=>x.id===e.id);if(j){j.pct=e.pct;j.speed=e.speed||'';j.eta=e.eta||'';j.state='downloading';if(e.title)j.title=e.title;renderQueue()}});
 function renderQueue(){$('#queueCount').textContent=jobs.length;syncWidgetStatus();const q=$('#queue');
  if(!jobs.length){q.innerHTML=`<div class="empty"><span class="big">↓</span>${I18N[S.lang].queueEmpty}</div>`;return}
  q.innerHTML='';jobs.forEach(j=>{const d=document.createElement('div');d.className='job';
-  d.innerHTML=`<img src="${j.thumb||''}" alt=""><div style="flex:1;min-width:0"><div class="t">${j.title}</div>
+  d.innerHTML=`<img src="${j.thumb||''}" alt=""><div style="flex:1;min-width:0"><div class="t">${escHtmlEarly(j.title)}</div>${j.group?`<div class="meta">♫ ${escHtmlEarly(j.group)}${j.subfolder?' · ▣ '+escHtml(j.subfolder):''}</div>`:''}
   <div class="bar"><i style="width:${j.pct||0}%"></i></div>
   <div class="st"><b>${j.state}</b> ${j.pct?Math.round(j.pct)+'%':''} ${j.speed||''} ${j.eta?'· ETA '+j.eta:''} ${j.error?'· '+j.error:''}</div></div>`;
   const b=document.createElement('button');b.className='iconbtn';b.textContent=j.state==='downloading'?'✕':'↻';b.title=j.state==='downloading'?'Cancel':'Retry';
@@ -315,7 +404,7 @@ function renderLib(){$('#libCount').textContent=library.length;$('#libStats').te
  if(!library.length){el.innerHTML=`<div class="empty"><span class="big">▦</span>${I18N[S.lang].libEmpty}</div>`;return}
  el.innerHTML='';library.forEach((it,i)=>{const d=document.createElement('div');d.className='libitem';
   d.innerHTML=`<img src="${it.thumb||''}" alt=""><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:650">${it.title}</div>
-  <div class="meta">${new Date(it.when).toLocaleDateString()} · ${it.mode||''}</div></div><span class="badge done">✓</span>`;
+  <div class="meta">${new Date(it.when).toLocaleDateString()} · ${it.mode||''}${it.folder?' · ▣ '+escHtml(it.folder):''}</div></div><span class="badge done">✓</span>`;
   const b=document.createElement('button');b.className='iconbtn';b.textContent='✕';b.onclick=()=>{library.splice(i,1);store.set('library',library);renderLib()};d.appendChild(b);el.appendChild(d)})}
 $('#searchBtn').onclick=async()=>{const q=$('#searchQ').value.trim();if(!q)return;
  $('#searchCard').style.display='block';$('#searchResults').innerHTML='<div class="empty">…</div>';
@@ -326,8 +415,257 @@ $('#searchBtn').onclick=async()=>{const q=$('#searchQ').value.trim();if(!q)retur
  catch(e){$('#searchResults').innerHTML=`<div class="empty">${S.lang==='ar'?'البحث بيشتغل جوه التطبيق':'Search runs inside the app'}</div>`}};
 $('#updateEngineBtn').onclick=async()=>{try{const r=await callNative('updateEngine',{});toast(r.message||'Engine updated')}catch(e){toast(S.lang==='ar'?'تحديث المحرك جوه التطبيق':'Engine updates run in the app')}};
 
+/* ---------- Spotify tab: playlists, organized automatically ----------
+   Storage/base folder is chosen FIRST and saved (native prefs +
+   localStorage mirror); each playlist gets its own subfolder named
+   after it, editable before AND while downloading. */
+/* SPOTIFY-LOGIC-START (pure, node-tested in mobile/tests; mirrors
+   SpotifyLogic.java -- keep both in sync) */
+function sanitizeFolderName(name){
+ let s=String(name??'').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g,' ')
+  .replace(/\s+/g,' ').trim().replace(/^[. ]+/,'').replace(/[. ]+$/,'');
+ if(s.length>80)s=s.slice(0,80).replace(/[. ]+$/,'');
+ if(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(s))s+=' playlist';
+ return s||'Spotify playlist'}
+function dedupeFolderName(wanted,taken){
+ const base=sanitizeFolderName(wanted);
+ const lower=new Set([...(taken||[])].map(x=>String(x).toLowerCase()));
+ if(!lower.has(base.toLowerCase()))return base;
+ for(let i=2;;i++){const c=base+' ('+i+')';
+  if(!lower.has(c.toLowerCase()))return c}}
+function parseSpotify(url){
+ const m=String(url||'').trim().match(/open\.spotify\.com\/(?:intl-[a-zA-Z-]+\/)?(playlist|album|track|artist)\/([A-Za-z0-9]+)/)
+  ||String(url||'').trim().match(/spotify:(playlist|album|track|artist):([A-Za-z0-9]+)/);
+ return m?{kind:m[1],id:m[2]}:null}
+function extractSpotifyLinks(text){
+ const out=[],seen=new Set();
+ const re=/(?:https?:\/\/)?(?:open\.spotify\.com|spotify\.link)\/[^\s"'<>]+|spotify:(?:playlist|album|track|artist):[A-Za-z0-9]+/g;
+ for(const raw0 of String(text||'').match(re)||[]){
+  const raw=raw0.replace(/[)\].,;]+$/,'');
+  const p=parseSpotify(raw);
+  const url=p?`https://open.spotify.com/${p.kind}/${p.id}`
+             :(raw.startsWith('http')?raw:'https://'+raw);
+  if(!seen.has(url)){seen.add(url);out.push(url)}}
+ return out}
+/* What a mid-download rename must do, given the playlist's job states:
+   completed files move now, the active track is placed on finish,
+   queued tracks simply start in the new folder. */
+function planRename(jobStates){
+ const c={done:0,active:0,queued:0};
+ for(const st of jobStates||[]){
+  if(st==='done')c.done++;
+  else if(st==='downloading')c.active++;
+  else if(st==='queued')c.queued++}
+ return{moveCompletedNow:c.done,placeActiveOnFinish:c.active,
+        queuedUseNewName:c.queued}}
+if(typeof module!=='undefined'&&module.exports)
+ module.exports={sanitizeFolderName,dedupeFolderName,parseSpotify,
+  extractSpotifyLinks,planRename};
+/* SPOTIFY-LOGIC-END */
+
+let spPlaylists=store.get('spotifyPlaylists',[]);
+function spSave(){store.set('spotifyPlaylists',spPlaylists.map(p=>({
+ id:p.id,url:p.url,kind:p.kind,title:p.title,folder:p.folder,
+ cover:p.cover||'',count:p.count||0,capped:!!p.capped,
+ entries:p.entries||[],folderTouched:!!p.folderTouched})))}
+function spTakenFolders(exceptId){
+ return spPlaylists.filter(p=>p.id!==exceptId).map(p=>p.folder)}
+function spBaseLabel(){return S.folder||'Downloads/Tuneget'}
+function renderStorage(){
+ $('#spBasePath').textContent=spBaseLabel();
+ $('#folderDesc').textContent=spBaseLabel()}
+async function syncStorageFromNative(){
+ if(!Native?.getStorage){renderStorage();return}
+ try{const r=await Native.getStorage();
+  if(r.label){S.folder=r.label;save()}}catch(e){}
+ renderStorage()}
+async function pickStorageFolder(){
+ if(!Native?.pickFolder){
+  toast(S.lang==='ar'?'اختيار المجلد بيشتغل جوه التطبيق':'Folder picker runs inside the app');return}
+ try{const r=await Native.pickFolder();
+  if(r.cancelled)return;
+  if(r.label){S.folder=r.label;save();renderStorage();renderSpotify();
+   toast(I18N[S.lang].spStorageSaved+': '+r.label)}}
+ catch(e){toast(e.message||'Folder picker failed')}}
+async function resetStorageFolder(){
+ if(Native?.resetStorage){try{await Native.resetStorage()}catch(e){}}
+ S.folder='Downloads/Tuneget';save();renderStorage();renderSpotify();
+ toast(I18N[S.lang].spStorageDefault)}
+$('#spPickFolder').onclick=pickStorageFolder;
+$('#spResetFolder').onclick=resetStorageFolder;
+
+function addSpotifyLinks(text){
+ const links=extractSpotifyLinks(text);
+ const d=I18N[S.lang];
+ if(!links.length){toast(d.spNoLinks);return 0}
+ let added=0,dup=0;
+ for(const url of links){
+  const p=parseSpotify(url);
+  const id=p?p.kind+':'+p.id:url;
+  if(spPlaylists.some(x=>x.id===id||x.url===url)){dup++;continue}
+  const fallback=p?('Spotify '+p.kind+' '+p.id.slice(0,6))
+                  :'Spotify playlist';
+  const pl={id,url,kind:p?p.kind:'playlist',title:fallback,
+   folder:dedupeFolderName(fallback,spTakenFolders(id)),
+   cover:'',count:0,capped:false,entries:[],folderTouched:false,
+   state:'loading',note:''};
+  spPlaylists.push(pl);added++;
+  loadSpotifyPreview(pl);
+ }
+ spSave();renderSpotify();
+ toast(added?added+' '+d.spAdded+(dup?' · '+dup+' '+d.spDup:'')
+            :dup+' '+d.spDup);
+ return added}
+async function loadSpotifyPreview(pl){
+ if(!Native?.spotifyPreview){
+  pl.state='ready';pl.note=I18N[S.lang].spPreviewApp;
+  renderSpotify();return}
+ try{
+  const r=await Native.spotifyPreview({url:pl.url});
+  const d=JSON.parse(r.json);
+  pl.title=d.name||pl.title;pl.kind=d.kind||pl.kind;
+  pl.cover=d.thumbnail||'';pl.count=d.count||(d.entries||[]).length;
+  pl.capped=!!d.capped;pl.entries=d.entries||[];
+  pl.url=d.url||pl.url;
+  // Auto-name the folder from the real playlist name -- unless the
+  // user already renamed it while the preview was loading.
+  if(!pl.folderTouched)
+   pl.folder=dedupeFolderName(pl.title,spTakenFolders(pl.id));
+  pl.state='ready';pl.note='';
+ }catch(e){
+  pl.state='ready';
+  pl.note=(e.message||'Preview failed')+' · '+I18N[S.lang].spPreviewApp;
+ }
+ spSave();renderSpotify()}
+$('#spAdd').onclick=()=>{
+ if(addSpotifyLinks($('#spLinks').value))$('#spLinks').value=''};
+$('#spPaste').onclick=async()=>{
+ try{const t=await navigator.clipboard.readText();
+  if(t){$('#spLinks').value=($('#spLinks').value
+   ?$('#spLinks').value.replace(/\s+$/,'')+'\n':'')+t;
+   addSpotifyLinks(t);$('#spLinks').value=''}}
+ catch(e){toast('Clipboard unavailable')}};
+
+function spJobs(pl){return jobs.filter(j=>j.playlistId===pl.id)}
+function spProgress(pl){
+ const js=spJobs(pl);
+ return{total:js.length,
+  done:js.filter(j=>j.state==='done').length,
+  active:js.filter(j=>j.state==='downloading').length,
+  queued:js.filter(j=>j.state==='queued').length,
+  error:js.filter(j=>j.state==='error').length}}
+function renderSpotify(){
+ renderStorage();
+ const d=I18N[S.lang],list=$('#spList');
+ $('#spCount').textContent=spPlaylists.length;
+ if(!spPlaylists.length){
+  list.innerHTML=`<div class="empty"><span class="big">♫</span>${d.spEmpty}</div>`;
+  return}
+ list.innerHTML='';
+ for(const pl of spPlaylists){
+  const pr=spProgress(pl);
+  const pct=pr.total?Math.round(pr.done*100/pr.total):0;
+  const el=document.createElement('div');el.className='sppl';
+  el.innerHTML=`
+   <img class="cover" src="${escHtmlEarly(pl.cover||'')}" alt="">
+   <div class="body">
+    <div class="ttl">${escHtmlEarly(pl.title)}</div>
+    <div class="meta">${pl.state==='loading'?d.spLoading:
+      [pl.kind,pl.count?pl.count+' '+d.spTracks:''].filter(Boolean).join(' · ')}
+      ${pl.capped?' · '+d.spCapped:''}</div>
+    <div class="folderrow" title="${escHtmlEarly(d.spFolderName)}">
+     <span class="fic2">▣</span>
+     <input type="text" value="${escHtmlEarly(pl.folder)}"
+       aria-label="${escHtmlEarly(d.spFolderName)}" autocomplete="off">
+     <span class="ren">✎ ${S.lang==='ar'?'غيّر الاسم':'rename'}</span>
+    </div>
+    <div class="dest">▣ <b>${escHtmlEarly(spBaseLabel())}</b> / <b>${escHtmlEarly(pl.folder)}</b> /</div>
+    ${pl.note?`<div class="meta" style="margin-top:6px">${escHtmlEarly(pl.note)}</div>`:''}
+    ${pr.total?`<div class="bar"><i style="width:${pct}%"></i></div>
+     <div class="st"><b>${pr.done}/${pr.total} ${d.spDone}</b>
+     ${pr.active?' · '+pr.active+' ↓':''}${pr.queued?' · '+pr.queued+' '+d.spQueued:''}${pr.error?' · '+pr.error+' ✕':''}</div>`:''}
+    <div class="actions">
+     <button class="btn small" data-act="dl">${d.spDownload}${pl.count?' · '+pl.count:''}</button>
+     <button class="iconbtn" data-act="rm" title="Remove">✕</button>
+    </div>
+   </div>`;
+  const input=el.querySelector('input');
+  let renameTimer=null;
+  input.addEventListener('input',()=>{
+   clearTimeout(renameTimer);
+   renameTimer=setTimeout(()=>applyPlaylistRename(pl,input.value),700)});
+  input.addEventListener('change',()=>{
+   clearTimeout(renameTimer);applyPlaylistRename(pl,input.value)});
+  el.querySelector('[data-act=dl]').onclick=()=>downloadPlaylist(pl);
+  el.querySelector('[data-act=rm]').onclick=()=>{
+   spPlaylists=spPlaylists.filter(x=>x.id!==pl.id);
+   spSave();renderSpotify()};
+  list.appendChild(el);
+ }
+}
+/* Rename the playlist folder -- before or WHILE downloading. Queued
+   tracks read the new name at start, the active track is placed into
+   it on finish (native registry), completed files move now. */
+async function applyPlaylistRename(pl,wanted){
+ const d=I18N[S.lang];
+ const from=pl.folder;
+ const to=dedupeFolderName(wanted,spTakenFolders(pl.id));
+ pl.folderTouched=true;
+ if(to===from){renderSpotify();return}
+ pl.folder=to;spSave();
+ const plan=planRename(spJobs(pl).map(j=>j.state));
+ renderSpotify();renderQueue();
+ let moved=null,failed=false;
+ if(Native?.renamePlaylistFolder){
+  try{const r=await Native.renamePlaylistFolder(
+    {playlistId:pl.id,from,to});
+   moved=r.moved;if(r.error)failed=true}
+  catch(e){failed=true}}
+ const follow=plan.placeActiveOnFinish+plan.queuedUseNewName;
+ let msg=d.spRenamed+': '+to;
+ if(moved>0)msg+=' · '+moved+' '+d.spRenameMoved;
+ if(follow)msg+=' · '+d.spRenameFollow;
+ if(failed)msg+=' · '+d.spRenameFail;
+ toast(msg)}
+/* Grouped queue with the parallel limit; every track is its own job
+   in the main queue, grouped under its playlist/folder. */
+let spRunning=0;
+function spPump(){
+ for(const j of [...jobs].reverse()){
+  if(spRunning>=Math.max(1,S.parallel))return;
+  if(j.playlistId&&j.state==='queued'&&!j._started){
+   j._started=true;spRunning++;
+   const prev=j.onDone;
+   j.onDone=job=>{spRunning--;prev?.(job);renderSpotify();spPump()};
+   runJob(j)}}
+}
+function downloadPlaylist(pl){
+ const d=I18N[S.lang];
+ if(!pl.entries?.length){
+  // No track list yet (preview still loading / browser): queue the
+  // playlist itself so nothing is silently dropped.
+  startJob(pl.url,{title:pl.title,thumbnail:pl.cover},
+   {mode:'audio',group:pl.title,playlistId:pl.id,
+    getSubfolder:()=>pl.folder,defer:true});
+ }else{
+  for(const e of pl.entries){
+   const label=[e.artist,e.title].filter(Boolean).join(' - ')
+    ||pl.title;
+   startJob('ytsearch1:'+label,
+    {title:label,thumbnail:pl.cover},
+    {mode:'audio',group:pl.title,playlistId:pl.id,
+     fileTitle:label,getSubfolder:()=>pl.folder,defer:true});
+  }
+ }
+ renderSpotify();spPump();
+ toast(pl.title+' → ▣ '+spBaseLabel()+'/'+pl.folder)}
+$('#spDownloadAll').onclick=()=>{
+ if(!spPlaylists.length){toast(I18N[S.lang].spNoLinks);return}
+ for(const pl of spPlaylists)downloadPlaylist(pl);
+ toast(I18N[S.lang].spAllQueued)};
+
 /* ---------- in-app update (Tuneget itself) + widget routes ---------- */
-const APP_VERSION='1.7.6';
+const APP_VERSION='1.7.7';
 let appVersion=APP_VERSION, UPD=null, updDl={state:'idle',pct:0,path:''};
 const escHtml=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function verFromTag(t){const m=String(t||'').match(/(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/);
@@ -490,6 +828,7 @@ async function handleRoute(route){
    if(t){$('#url').value=t;$('#previewBtn').click()}}catch(e){$('#url').focus()}}
  else if(route==='search'){goTab('search');setTimeout(()=>$('#searchQ').focus(),80)}
  else if(route==='queue'||route==='download')goTab('download');
+ else if(route==='spotify')goTab('spotify');
  else if(route==='library')goTab('library');
  else if(route==='settings')goTab('settings');
 }
@@ -499,9 +838,12 @@ if(Native?.addListener){
 }
 
 // Shared link from Android intent / deep link
-if(Native?.addListener)Native.addListener('sharedUrl',e=>{if(e.url){$('#url').value=e.url;$('#previewBtn').click()}});
+if(Native?.addListener)Native.addListener('sharedUrl',e=>{if(e.url){
+ if(extractSpotifyLinks(e.url).length){goTab('spotify');addSpotifyLinks(e.url)}
+ else{$('#url').value=e.url;$('#previewBtn').click()}}});
 if(Native?.engineInfo)Native.engineInfo().then(r=>{$('#engineVer').textContent=r.version||'yt-dlp · ffmpeg'}).catch(()=>{});
 applyTheme();applyLang();renderChips();renderQueue();renderLib();
+renderSpotify();syncStorageFromNative();
 renderAppUpdateCard();syncNativeUpdateSettings();
 if(Native?.getAppInfo)Native.getAppInfo().then(r=>{
  if(r.version){appVersion=r.version;
@@ -519,6 +861,20 @@ if(new URLSearchParams(location.search).has('demo')){
  library=[{title:'Lo-fi beats to focus to',thumb:previewData.thumbnail,when:Date.now(),mode:'audio'},
           {title:'Nature documentary — Oceans',thumb:'',when:Date.now()-864e5,mode:'video'}];
  renderQueue();renderLib();
+ // Spotify demo: storage-first + playlist cards, one mid-download
+ // (folder rename stays enabled while downloading).
+ const cover=(c1,c2,t)=>'data:image/svg+xml;utf8,'+encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="150" cy="138" r="52" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="10"/><path d="M112 128q38-14 76 0M116 152q34-12 68 0M122 174q28-10 56 0" stroke="#fff" stroke-opacity=".85" stroke-width="9" fill="none" stroke-linecap="round"/><text x="150" y="262" font-family="sans-serif" font-size="25" font-weight="700" fill="#fff" text-anchor="middle">${t}</text></svg>`);
+ S.folder='Music/Tuneget Playlists';renderStorage();
+ spPlaylists=[
+  {id:'playlist:demo1',url:'https://open.spotify.com/playlist/demo1',kind:'playlist',title:'Chill Focus — Deep Work',folder:'Chill Focus — Deep Work',cover:cover('#1db954','#0d5c2e','CHILL FOCUS'),count:42,capped:false,entries:[],state:'ready',note:''},
+  {id:'playlist:demo2',url:'https://open.spotify.com/playlist/demo2',kind:'playlist',title:'أغاني الصباح',folder:'أغاني الصباح',cover:cover('#e8a33d','#8a5410','MORNING'),count:27,capped:false,entries:[],state:'ready',note:''},
+  {id:'album:demo3',url:'https://open.spotify.com/album/demo3',kind:'album',title:'Midnight Drive (Album)',folder:'Midnight Drive',cover:cover('#3a4a8a','#131417','MIDNIGHT'),count:12,capped:false,entries:[],state:'ready',note:''}];
+ jobs=[
+  {id:'s1',title:'Lo-fi Artist - Rainy Window',thumb:spPlaylists[0].cover,state:'downloading',pct:64,speed:'',eta:'',group:'Chill Focus — Deep Work',playlistId:'playlist:demo1',subfolder:'Chill Focus — Deep Work'},
+  {id:'s2',title:'Lo-fi Artist - Night Desk',thumb:spPlaylists[0].cover,state:'done',pct:100,group:'Chill Focus — Deep Work',playlistId:'playlist:demo1',subfolder:'Chill Focus — Deep Work'},
+  {id:'s3',title:'Lo-fi Artist - Slow Morning',thumb:spPlaylists[0].cover,state:'queued',pct:0,group:'Chill Focus — Deep Work',playlistId:'playlist:demo1',subfolder:'Chill Focus — Deep Work'}];
+ renderSpotify();renderQueue();
  const tab=new URLSearchParams(location.search).get('tab');
  if(new URLSearchParams(location.search).has('updateDemo'))
   setTimeout(async()=>{await checkAppUpdate(true,false);openUpdateSheet()},300);

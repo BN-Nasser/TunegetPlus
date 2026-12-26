@@ -11,7 +11,8 @@ tuneget preview --json URL [URL...]
               "items":[{"index","id","url","title","duration","channel","thumb"}],
               "error"?}]}
 ```
-Every playlist item carries `thumb` (real thumbnail URL) and its own `url`,
+Spotify items also carry `spotify_kind` and `folder_name` (the automatic
+per-playlist folder name). Every playlist item carries `thumb` (real thumbnail URL) and its own `url`,
 so a caller can render a YouTube-style list and download a selected subset by
 passing those item URLs to `get`.
 
@@ -56,6 +57,19 @@ mgr.add(urls, mode="video", quality="720", afmt="mp3", bitrate="192",
         outdir="/chosen/folder", sponsorblock="remove", subs=["en"])
 mgr.snapshot()                # job dicts, same shape as "job" events
 mgr.pause(id); mgr.resume(id); mgr.cancel(id); mgr.retry(id)
+# Spotify organization: outdir is the base folder; each playlist gets
+# its own subfolder (named after it, or the edited folder name --
+# sanitized, traversal-proof, de-duplicated with " (2)" in a batch):
+mgr.add([], mode="audio", afmt="mp3", bitrate="192",
+        outdir=core.get_spotify_base_dir(),          # persisted base
+        spotify_items=[{"url": playlist_url, "folder": "My name"}, ...])
+core.set_spotify_base_dir("/chosen/base")            # saved, survives restarts
+mgr.rename_group_folder("New name", group="Spotify: Old name",
+                        outdir="/base/Old name")     # any time, even while
+# downloading: applied between tracks, queued tracks land in the new folder
+# HTTP equivalents: POST /api/add {spotify_items:[{url,folder}], outdir},
+# POST /api/spotify/base-folder {path},
+# POST /api/spotify/rename-folder {group, outdir, folder_name}
 core.search_youtube(query)    # [{index,id,url,title,duration,channel,thumb}]
 core.diagnostics()            # {yt_dlp, yt_dlp_source, ffmpeg, ffmpeg_path/version/source, node, spotdl, nvenc, vaapi, deps}
 deps.status()                 # external deps: ffmpeg/yt-dlp state, consent, auto-update (tuneget/deps.py)

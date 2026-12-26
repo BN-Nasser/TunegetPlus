@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.7.7 — 2026-12-26 (Spotify tab, playlist folders)
+- **Dedicated Spotify tab** on desktop and Android, separate from the
+  YouTube Download tab; Spotify links pasted, dropped or shared route
+  there automatically.
+- **Storage first**: choose the base folder before adding links; it is
+  saved, shown first, and changeable anytime (desktop folder picker;
+  Android system folder picker with a Downloads/Tuneget fallback that
+  never loses a finished file).
+- **Many playlists at once**: paste multiple playlist/album/track
+  links, preview cover, title and track count, then download all.
+  Each playlist is organized automatically into its own subfolder
+  named after the playlist; the folder name is editable per playlist
+  before downloading and **while downloading** (remaining tracks land
+  in the renamed folder, finished files move, collisions get a
+  suffix instead of merging, path traversal is sanitized).
+- Desktop keeps using the external spotdl (consent/install state shown
+  in the tab); Android matches tracks on-device with yt-dlp.
+
 ## 1.7.6 — 2026-12-26 (in-app updates, notifications, Android widget)
 - **Update Tuneget from inside the app** (desktop + Android): checks
   the latest GitHub Release on launch and on a configurable interval

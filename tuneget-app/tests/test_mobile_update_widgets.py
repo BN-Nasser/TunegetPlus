@@ -84,13 +84,13 @@ class TestMobileUpdate(unittest.TestCase):
         html = read("www/index.html")
         for needle in ("checkAppUpdate", "openUpdateSheet", "updDownload",
                        "updInstall", "handleRoute", "appUpdateCard",
-                       "releases/latest", "1.7.6"):
+                       "releases/latest", "1.7.7"):
             self.assertIn(needle, html)
 
     def test_versions_aligned(self):
         gradle = read("android/app/build.gradle")
-        self.assertIn('versionName "1.7.6"', gradle)
-        self.assertIn("versionCode 176", gradle)
+        self.assertIn('versionName "1.7.7"', gradle)
+        self.assertIn("versionCode 177", gradle)
 
 
 if __name__ == "__main__":

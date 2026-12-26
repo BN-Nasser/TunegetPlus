@@ -349,6 +349,55 @@ input[type=color]{width:44px;height:34px;padding:2px;cursor:pointer}
 .modal .box.updbox{width:min(620px,100%);padding:24px}
 .updbanner-app{border-color:var(--acc)}
 @media(max-width:640px){.modal .box.updbox{padding:18px}.updhero{gap:12px}}
+
+/* Spotify tab: base folder first, automatic per-playlist folders */
+.spstep{display:flex;gap:14px;align-items:flex-start}
+.spnum{width:30px;height:30px;border-radius:50%;background:var(--sp);color:#fff;
+ display:grid;place-items:center;font-weight:800;flex:none;margin-top:2px}
+.spstep .grow{flex:1;min-width:0}.spstep b.ttl{font-size:16px}
+.spbase{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.spbase input{flex:1;min-width:min(320px,100%);font-family:var(--mono);font-size:13px}
+.spsaved{color:var(--ok);font-size:12.5px;font-weight:650}
+.spstatus{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px;
+ border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel2);padding:11px 14px}
+.spstatus .dot{width:9px;height:9px;border-radius:50%;background:var(--err);flex:none}
+.spstatus.ready .dot{background:var(--sp)}
+.spstatus b{color:var(--tx)} .spstatus span{color:var(--mut);font-size:13px}
+.spstatus span:not(.dot){flex:1;min-width:min(300px,100%)}
+.spstatus .bar{flex:none}
+@media(max-width:900px){.qstats span{font-size:9.5px;letter-spacing:0}}
+.spgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(460px,100%),1fr));gap:14px;margin-top:14px}
+.spcard{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:16px;min-width:0}
+.spcard.err{border-color:var(--err)}
+.sphead{display:flex;gap:14px;align-items:flex-start}
+.spcover{width:84px;height:84px;border-radius:10px;object-fit:cover;background:var(--inset);flex:none;
+ display:grid;place-items:center;color:var(--sp)}
+.spcover svg{width:36px;height:36px}
+.sphead h3{margin:0 0 4px;font-size:16.5px;line-height:1.3;overflow-wrap:anywhere}
+.spkind{display:inline-block;background:color-mix(in srgb,var(--sp) 18%,var(--panel));
+ color:var(--sp);border:1px solid var(--sp);border-radius:99px;padding:1px 10px;
+ font-size:11.5px;font-weight:750;text-transform:uppercase;letter-spacing:.5px}
+.spfolder{margin-top:14px}
+.spfolder .dest{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:12.5px;
+ margin-top:7px;overflow-wrap:anywhere}
+.spfolder .dest svg{width:15px;height:15px;color:var(--sp);flex:none}
+.spfolder input{width:100%}
+.sptracks{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.sptracks summary{cursor:pointer;color:var(--mut);font-weight:600;font-size:13px}
+.sptracks ol{margin:8px 0 0;padding-left:22px;color:var(--mut);font-size:13px;
+ max-height:190px;overflow:auto}
+.sptracks li{padding:2px 0;overflow-wrap:anywhere}
+.spbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;
+ border-top:1px solid var(--line);padding-top:14px}
+.ghead{cursor:default}
+.gmain{display:flex;gap:12px;align-items:center;flex:1;min-width:0;text-align:left;padding:0}
+.gmain:hover .gt b{color:var(--acc)}
+.renamebtn{display:inline-flex;gap:6px;align-items:center;color:var(--mut);
+ border:1px solid var(--line2);border-radius:99px;padding:4px 11px;font-size:12.5px;
+ font-weight:650;flex:none;background:var(--panel2)}
+.renamebtn:hover{color:var(--tx);border-color:var(--sp)}
+.renamebtn svg{width:14px;height:14px}
+.pendbadge{color:var(--warn);font-weight:700}
 </style>
 </head>
 <body>
@@ -359,7 +408,7 @@ input[type=color]{width:44px;height:34px;padding:2px;cursor:pointer}
     <button class="railstatus" id="rail-status" onclick="railStatusGo()"></button>
     <div class="railbox queue"><h3>Queue</h3><div id="rail-q"></div><div id="rail-jobs"></div></div>
     <div class="railbox shortcuts"><h3>Shortcuts</h3>
-      <p><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>4</kbd> switch tab<br>
+      <p><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>5</kbd> switch tab<br>
       <kbd>Ctrl</kbd>+<kbd>Enter</kbd> preview links<br>
       Drag links or a .txt list anywhere</p></div>
     <div class="foot">
@@ -396,10 +445,12 @@ const ICONS={
  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8A2 2 0 0 1 21 9.5v8A2 2 0 0 1 19 19.5H5A2 2 0 0 1 3 17.5Z"/>',
  chev:'<path d="m6 9.5 6 6 6-6"/>', eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
  up:'<path d="M12 19V6m0 0-5 5m5-5 5 5"/>', check:'<path d="m4.5 12.5 5 5 10-11"/>',
- music:'<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'};
+ music:'<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+ edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'};
 const ic=(n,cls)=>`<svg class="ic ${cls||''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
 let cfg={},cur='download',mode='video',PV=[],AN=null,selSubs=new Set(),lastDone=new Set(),firstPoll=true;
-const TABS=[['download','Download','download'],['search','Search','search'],['library','Library','library'],['settings','Settings & health','settings']];
+let SPV=[],spText='',spFmt='mp3',spBr='192',spMsg='',spMsgOk=false;
+const TABS=[['download','Download','download'],['spotify','Spotify','music'],['search','Search','search'],['library','Library','library'],['settings','Settings & health','settings']];
 const thumb=u=>u?'/api/thumb?u='+encodeURIComponent(u):'';
 const fmtT=s=>s==null?'':(s>=3600?Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0'):String(Math.floor(s/60)).padStart(2,'0'))+':'+String(Math.floor(s%60)).padStart(2,'0');
 const fmtB=b=>!b?'':b>1073741824?(b/1073741824).toFixed(2)+' GB':b>1048576?(b/1048576).toFixed(1)+' MB':(b/1024).toFixed(0)+' KB';
@@ -505,7 +556,8 @@ function optsHTML(){
  </div>
  <div class="row mt">
   <div style="flex:1;min-width:240px"><label class="lab" for="out">Save folder</label>
-  <input id="out" style="width:100%" value="${esc(localStorage.getItem('out')||cfg.outdir)}" onchange="localStorage.setItem('out',this.value)"></div>
+  <div class="row" style="margin:0;flex-wrap:nowrap"><input id="out" style="flex:1;min-width:0" value="${esc(localStorage.getItem('out')||cfg.outdir)}" onchange="localStorage.setItem('out',this.value)">
+  <button class="btn" type="button" onclick="pickInto('out')">${ic('folder')} Change…</button></div></div>
  </div>
  <details class="adv"><summary>Advanced options</summary>
   <div class="advgrid">
@@ -596,6 +648,17 @@ async function addUrls(urls,extra){
  return r;
 }
 const links=()=>($('urls').value||'').split(/[\s,]+/).filter(Boolean);
+async function pickFolder(initial){
+ try{if(window.pywebview&&pywebview.api&&pywebview.api.pick_folder)
+  return await pywebview.api.pick_folder(initial||'')}catch(e){}
+ return null;
+}
+async function pickInto(id){
+ const el=$(id);const picked=await pickFolder(el?el.value:'');
+ if(picked){el.value=picked;el.dispatchEvent(new Event('change'));return picked}
+ if(el){el.focus();el.select();toast('Type or paste the folder path, then press Save')}
+ return null;
+}
 
 /* ---------- pages ---------- */
 function render(){
@@ -604,10 +667,10 @@ function render(){
  const banner=updateBannerHTML();
  if(cur=='download')M.innerHTML=banner+`
   <h1 class="page">Download</h1>
-  <p class="sub">Paste a YouTube or Spotify link — video, playlist, album or track. Preview shows exactly what will be fetched, with thumbnails.</p>
+  <p class="sub">Paste a YouTube link — video or playlist. Preview shows exactly what will be fetched, with thumbnails. Spotify playlists have their own tab, with automatic folders.</p>
   <div class="card">
    <div class="linkbox">
-     <textarea id="urls" placeholder="https://www.youtube.com/watch?v=…&#10;https://www.youtube.com/playlist?list=…&#10;https://open.spotify.com/playlist/…" aria-label="Links"></textarea>
+     <textarea id="urls" placeholder="https://www.youtube.com/watch?v=…&#10;https://www.youtube.com/playlist?list=…" aria-label="Links"></textarea>
      <div class="dropnote">Drop links or a .txt list</div>
    </div>
    <div class="clipbar" id="clipbar"><span class="u" id="clipu"></span>
@@ -629,6 +692,7 @@ function render(){
   <div class="qhead"><h2>Queue</h2><span id="sum"></span><span class="sp"></span>
     <button class="btn small ghost" onclick="post('/api/clear').then(pollNow)">Clear finished</button></div>
   <div id="list"></div></div>`;
+ if(cur=='spotify')M.innerHTML=banner+spotifyHTML();
  if(cur=='search')M.innerHTML=banner+`
   <h1 class="page">Search YouTube</h1><p class="sub">Find a video, then add it with the options below.</p>
   <div class="card fillcard">
@@ -656,15 +720,283 @@ function render(){
   <div class="card" style="margin-top:14px"><b>Add something new</b>
     <p class="hint" style="margin:4px 0 12px">Paste a YouTube or Spotify link, search YouTube, or follow a channel above — finished downloads appear here and are never downloaded twice.</p>
     <div class="row" style="margin:0"><button class="btn primary" onclick="go('download')">Download a link</button>
+    <button class="btn" onclick="go('spotify')">Spotify playlists</button>
     <button class="btn" onclick="go('search')">Search YouTube</button>
     <button class="btn" onclick="go('settings','dependencies')">Settings &amp; health</button></div></div>`;
  if(cur=='settings')M.innerHTML=banner+settingsHTML();
  syncBr();
  if(cur=='library'){libLoad();subsLoad()}
  if(cur=='settings'){if(setTab=='health'){health();stPoll()}if(setTab=='dependencies')depsLoad();if(setTab=='updates')updStatusLoad()}
- if(cur=='download')pollNow();
+ if(cur=='download'||cur=='spotify')pollNow();
+ if(cur=='spotify'){drawSPV();spRefreshStatus()}
 }
 
+
+
+/* ---------- Spotify tab: base folder first, automatic folders ---------- */
+const SP_RE=/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track|artist)\/[A-Za-z0-9]+/;
+function spBase(){return cfg.spotify_outdir||cfg.outdir||''}
+function spStatusHTML(){
+ const d=DEPS||cfg.deps||{},sp=d.spotdl||{},st=d.install_state||{};
+ if(['checking','downloading','installing'].includes(st.state))
+  return `<div class="spstatus"><span class="dot" style="background:var(--warn)"></span>
+   <b>Installing spotdl…</b><span>${esc(st.message||'')} ${st.pct||0}% — external, verified, for your user only.</span>
+   <span class="sp"></span><span class="bar" style="width:180px;margin:0"><i style="width:${st.pct||0}%"></i></span></div>`;
+ if(sp.found)
+  return `<div class="spstatus ready"><span class="dot"></span><b>spotdl ${esc(sp.version||'')} ready</b>
+   <span>External copy${sp.source?' ('+esc(sp.source)+')':''} — never bundled, kept up to date automatically.</span>
+   <span class="sp"></span><button class="btn small ghost" onclick="go('settings','dependencies')">Manage</button></div>`;
+ return `<div class="spstatus"><span class="dot"></span><b>spotdl is not installed yet</b>
+  <span>Spotify needs the external spotdl (~42 MB from PyPI, SHA-256 checked, no admin). Preview works without it; downloading asks for your consent first.</span>
+  <span class="sp"></span><button class="btn small primary" onclick="spInstall()">Install spotdl</button></div>`;
+}
+async function spRefreshStatus(){
+ try{DEPS=await get('/api/deps');cfg.deps=DEPS}catch(e){}
+ const el=$('spstatus');if(el)el.innerHTML=spStatusHTML();
+ const st=(DEPS&&DEPS.install_state)||{};
+ if(['checking','downloading','installing'].includes(st.state))
+  setTimeout(spRefreshStatus,1200);
+ railStatus();
+}
+async function spInstall(){
+ const ok=await spotdlConsent(['https://open.spotify.com/playlist/install']);
+ if(ok)toast('spotdl ready — Spotify downloads are on');
+ spRefreshStatus();
+}
+function spotifyHTML(){
+ return `
+  <h1 class="page">Spotify</h1>
+  <p class="sub">Add as many playlist links as you like — Tuneget organizes them automatically, one folder per playlist.</p>
+  <div class="card">
+   <div class="spstep"><span class="spnum">1</span><div class="grow">
+    <b class="ttl">Base folder</b> <span class="spsaved" id="spsaved">saved — remembered after restart</span>
+    <p class="hint" style="margin:2px 0 0">Choose where Spotify music lives. Every playlist automatically gets its own subfolder inside it, named after the playlist. Change this any time; existing playlists stay where they are.</p>
+    <div class="spbase">
+     <input id="spbase" value="${esc(spBase())}" aria-label="Spotify base folder"
+       onchange="spSaveBase(false)">
+     <button class="btn" onclick="spChangeBase()">${ic('folder')} Change…</button>
+     <button class="btn" onclick="spSaveBase(true)">Save</button>
+     <button class="btn ghost" onclick="post('/api/open-folder',{path:$('spbase').value})">Open folder</button>
+    </div>
+    <div id="spstatus">${spStatusHTML()}</div>
+   </div></div>
+  </div>
+  <div class="card">
+   <div class="spstep"><span class="spnum">2</span><div class="grow">
+    <b class="ttl">Playlist links</b>
+    <p class="hint" style="margin:2px 0 10px">Paste several Spotify playlist, album, artist or track links at once — one per line. Only Spotify links belong here; YouTube lives in the Download tab.</p>
+    <div class="linkbox">
+     <textarea id="spurls" placeholder="https://open.spotify.com/playlist/…&#10;https://open.spotify.com/playlist/…&#10;https://open.spotify.com/album/…"
+       aria-label="Spotify links" oninput="spText=this.value">${esc(spText)}</textarea>
+     <div class="dropnote">Drop Spotify links or a .txt list</div>
+    </div>
+    <div class="clipbar" id="clipbar"><span class="u" id="clipu"></span>
+      <button class="btn small primary" onclick="useClip()">Use copied link</button>
+      <button class="btn small ghost" onclick="$('clipbar').classList.remove('show')">Dismiss</button></div>
+    <div class="row mt">
+     <button class="btn ghost" onclick="spClearLinks()">Clear links</button>
+     <span class="sp"></span>
+     <button class="btn" onclick="spDownload(false,true)">Download without preview</button>
+     <button class="btn primary" id="sppvbtn" onclick="spPreview()">${ic('eye')} Preview playlists</button>
+    </div>
+    <p class="hint">Ctrl+Enter previews. Drag links or a .txt file anywhere onto the box.</p>
+    <div class="msg ${spMsgOk?'ok':''}" id="spmsg">${esc(spMsg)}</div>
+    <div id="sppv"></div>
+   </div></div>
+  </div>
+  <div class="queuewrap">
+  <div class="qhead"><h2>Queue</h2><span id="sum"></span><span class="sp"></span>
+    <span class="hint" style="margin:0">Rename a playlist folder any time — even while it downloads.</span>
+    <button class="btn small ghost" onclick="post('/api/clear').then(pollNow)">Clear finished</button></div>
+  <div id="list"></div></div>`;
+}
+async function spSaveBase(announce){
+ const el=$('spbase');if(!el)return spBase();
+ const v=el.value.trim();
+ if(!v){toast('Choose a base folder first');el.focus();return null}
+ if(v==spBase()){if(announce)toast('Base folder saved: '+v);return v}
+ const r=await post('/api/spotify/base-folder',{path:v});
+ if(r.error){toast(r.error);return null}
+ cfg.spotify_outdir=r.spotify_outdir;el.value=r.spotify_outdir;
+ const sv=$('spsaved');if(sv)sv.textContent='saved — remembered after restart';
+ drawSPV();
+ if(announce)toast('Spotify base folder saved');
+ return r.spotify_outdir;
+}
+async function spChangeBase(){
+ const el=$('spbase');
+ const picked=await pickFolder(el?el.value:spBase());
+ if(picked){el.value=picked;await spSaveBase(true);return}
+ if(el){el.focus();el.select();
+  toast('Type or paste the folder path — it saves automatically')}
+}
+function spParse(){
+ const raw=($('spurls')?$('spurls').value:spText)||'';
+ const all=raw.split(/[\s,]+/).filter(Boolean);
+ const valid=[],invalid=[],seen=new Set();
+ for(const u of all){
+  if(!SP_RE.test(u)){invalid.push(u);continue}
+  if(seen.has(u))continue;
+  seen.add(u);valid.push(u);
+ }
+ return {valid,invalid,dupes:all.length-valid.length-invalid.length};
+}
+function spSetMsg(m,ok){spMsg=m;spMsgOk=!!ok;
+ const el=$('spmsg');if(el){el.className='msg '+(ok?'ok':'');el.textContent=m}}
+async function spPreview(){
+ const {valid,invalid,dupes}=spParse();
+ if(!valid.length){
+  spSetMsg(invalid.length
+   ?'This tab is Spotify-only. Not a Spotify link: '+invalid.join('  ')
+   :'Paste at least one Spotify playlist link first.');
+  return;
+ }
+ const notes=[];
+ if(invalid.length)notes.push('Ignored (not Spotify): '+invalid.join('  '));
+ if(dupes>0)notes.push(dupes+' duplicate link(s) removed.');
+ spSetMsg(notes.join('\n'),!invalid.length);
+ const btn=$('sppvbtn');if(btn)btn.disabled=true;
+ $('sppv').innerHTML=`<div class="spgrid">${valid.map(()=>`
+   <div class="spcard"><div class="skel" style="padding:0"><div class="b" style="width:84px;height:84px"></div>
+   <div style="flex:1"><div class="b" style="height:18px;width:70%"></div>
+   <div class="b" style="height:13px;width:45%;margin-top:10px"></div></div></div>
+   <p class="hint">Reading playlist…</p></div>`).join('')}</div>`;
+ const r=await post('/api/preview',{urls:valid});
+ if(btn)btn.disabled=false;
+ if(r.error){spSetMsg(r.error);$('sppv').innerHTML='';return}
+ SPV=(r.items||[]).map(x=>({...x,
+   folder:x.folder_name||x.title||'Spotify playlist'}));
+ drawSPV();
+ const ok=SPV.filter(x=>!x.error).length;
+ spSetMsg(notes.concat([ok+' playlist(s) ready — check each folder name, then download all.']).join('\n'),true);
+}
+function spCover(x){
+ if(!x.thumbnail)return `<span class="spcover">${ic('music')}</span>`;
+ const src=/^(data:|\/)/.test(x.thumbnail)?x.thumbnail:thumb(x.thumbnail);
+ return `<img class="spcover" src="${esc(src)}" alt="" onerror="this.outerHTML='<span class=spcover></span>'">`;
+}
+function drawSPV(){
+ const box=$('sppv');if(!box)return;
+ if(!SPV.length){box.innerHTML='';return}
+ const ok=SPV.filter(x=>!x.error);
+ const tracks=ok.reduce((a,x)=>a+(x.count||0),0);
+ box.innerHTML=`<div class="spgrid">${SPV.map((x,i)=>{
+  if(x.error)return `<div class="spcard err"><div class="sphead">
+    <span class="spcover">${ic('music')}</span>
+    <div style="min-width:0"><h3>Cannot read this link</h3>
+    <div class="meta-line mono" style="overflow-wrap:anywhere">${esc(x.url)}</div>
+    <div class="meta-line" style="color:var(--err)">${esc(x.error)}</div></div></div>
+    <div class="row mt"><span class="sp"></span>
+    <button class="btn small ghost" onclick="spRemove(${i})">Remove</button></div></div>`;
+  const items=x.items||[];
+  return `<div class="spcard">
+   <div class="sphead">${spCover(x)}
+    <div style="min-width:0;flex:1">
+     <span class="spkind">${esc(x.spotify_kind||'spotify')}</span>
+     <h3>${esc(x.title||x.url)}</h3>
+     <div class="meta-line">${x.count} track${x.count==1?'':'s'}${x.duration?' · '+fmtT(x.duration):''}</div>
+     <div class="meta-line mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.url)}</div>
+    </div>
+    <button class="iconbtn" title="Remove this playlist" onclick="spRemove(${i})">${ic('x')}</button>
+   </div>
+   <div class="spfolder">
+    <label class="lab" for="spf${i}">Folder name — automatic, edit if you like</label>
+    <input id="spf${i}" value="${esc(x.folder)}" aria-label="Folder name for ${esc(x.title||'playlist')}"
+      oninput="SPV[${i}].folder=this.value;spDest(${i})">
+    <div class="dest">${ic('folder')}<span id="spd${i}">${esc(spBase())} / <b>${esc(x.folder)}</b></span></div>
+   </div>
+   ${items.length?`<details class="sptracks"><summary>Tracks (${items.length}${x.count>items.length?' of '+x.count:''})</summary>
+    <ol>${items.slice(0,100).map(e=>`<li>${esc(e.title||'')}${e.duration?' · '+fmtT(e.duration):''}</li>`).join('')}</ol>
+    ${x.count>100?`<p class="hint">…and ${x.count-100} more tracks download too.</p>`:''}</details>`:''}
+  </div>`}).join('')}</div>
+  <div class="spbar">
+   <label class="lab" style="margin:0" for="spfmt">Format</label>
+   <select id="spfmt" onchange="spFmt=this.value;spSyncBr()">
+    ${cfg.audio_fmt.map(v=>`<option value="${v}" ${v==spFmt?'selected':''}>${v=='best'?'Original audio':v.toUpperCase()}</option>`).join('')}</select>
+   <select id="spbr" style="display:${spFmt=='mp3'?'':'none'}" aria-label="Bitrate"
+     onchange="spBr=this.value">
+    ${cfg.bitrates.map(v=>`<option value="${v}" ${v==spBr?'selected':''}>${v} kbps</option>`).join('')}</select>
+   <span class="hint" style="margin:0">${ok.length} playlist(s) · ${tracks} track(s) · one folder each, automatically</span>
+   <span class="sp"></span>
+   <button class="btn ghost" onclick="spClear()">Clear preview</button>
+   <button class="btn primary" ${ok.length?'':'disabled'} onclick="spDownload(true)">
+     ${ic('download')} Download all (${ok.length})</button>
+  </div>`;
+}
+function spDest(i){const el=$('spd'+i);
+ if(el)el.innerHTML=esc(spBase())+' / <b>'+esc(SPV[i].folder||'')+'</b>'}
+function spSyncBr(){const b=$('spbr');if(b)b.style.display=spFmt=='mp3'?'':'none'}
+function spRemove(i){SPV.splice(i,1);drawSPV()}
+function spClear(){SPV=[];drawSPV();spSetMsg('')}
+function spClearLinks(){spText='';const el=$('spurls');if(el)el.value='';spClear()}
+async function spDownload(fromPreview,withoutPreview){
+ let items;
+ if(withoutPreview){
+  const {valid,invalid}=spParse();
+  if(!valid.length){spSetMsg(invalid.length
+    ?'This tab is Spotify-only. Not a Spotify link: '+invalid.join('  ')
+    :'Paste at least one Spotify playlist link first.');return}
+  items=valid.map(url=>({url,folder:''}));
+ }else{
+  items=SPV.filter(x=>!x.error).map(x=>({url:x.url,folder:(x.folder||'').trim()}));
+  if(!items.length){toast('Preview a playlist first');return}
+ }
+ if(!(await spotdlConsent(items.map(x=>x.url)))){
+  spSetMsg('Spotify needs spotdl — install it above or in Settings > Dependencies when you are ready.');
+  spRefreshStatus();return;
+ }
+ const base=await spSaveBase(false);
+ if(!base)return;
+ spSetMsg('Reading playlists and organizing folders…',true);
+ const r=await post('/api/add',{urls:items.map(x=>x.url),spotify_items:items,
+  mode:'audio',afmt:spFmt,bitrate:spBr,outdir:base});
+ if(r.error){spSetMsg(r.error);return}
+ const notes=[];
+ if(r.playlists&&r.playlists.length)
+  notes.push(r.playlists.map(pl=>pl.folder+' — '+pl.tracks+' track(s)').join('\n'));
+ if(r.added&&r.added.length)notes.push(r.added.length+' track(s) added to the queue below.');
+ if(r.skipped&&r.skipped.length)notes.push(r.skipped.length+' already downloaded, skipped.');
+ if(r.errors&&r.errors.length)notes.push(r.errors.map(e=>e.url+' — '+e.error).join('\n'));
+ spSetMsg(notes.join('\n'),!(r.errors&&r.errors.length));
+ if(r.added&&r.added.length){
+  toast(r.added.length+' Spotify track(s) queued');
+  SPV=[];spText='';const el=$('spurls');if(el)el.value='';drawSPV();
+  pollNow();
+ }
+}
+/* Rename a playlist folder from the queue — before, during or after. */
+function renameOpen(btn){
+ const group=btn.dataset.g,outdir=btn.dataset.o,folder=btn.dataset.f;
+ const m=$('modal');
+ m.innerHTML=`<div class="box"><div class="row" style="margin:0">
+   <b style="font-size:16px">Rename playlist folder</b><span class="sp"></span>
+   <button class="iconbtn" onclick="closeModal()" aria-label="Close">${ic('x')}</button></div>
+  <p style="color:var(--mut)">The folder on disk and every track in this playlist move together — nothing is re-downloaded or lost. If a track is downloading right now, the rename applies automatically the moment it finishes, and the remaining tracks land in the new folder.</p>
+  <label class="lab" for="renamefolder">New folder name</label>
+  <input id="renamefolder" style="width:100%" value="${esc(folder)}"
+    onkeydown="if(event.key=='Enter')renameSave()">
+  <p class="hint mono" style="overflow-wrap:anywhere">${esc(outdir)}</p>
+  <div class="msg" id="renamemsg"></div>
+  <div class="row mt"><button class="btn" onclick="closeModal()">Cancel</button>
+   <span class="sp"></span>
+   <button class="btn primary" id="renamebtn" onclick="renameSave()">Rename folder</button></div></div>`;
+ m.classList.add('on');m.onclick=e=>{if(e.target==m)closeModal()};
+ window._renameCtx={group,outdir};
+ setTimeout(()=>{const el=$('renamefolder');if(el){el.focus();el.select()}},50);
+}
+async function renameSave(){
+ const ctx=window._renameCtx||{};
+ const name=($('renamefolder')||{}).value||'';
+ if(!name.trim()){$('renamemsg').textContent='Type a folder name first.';return}
+ const b=$('renamebtn');b.disabled=true;b.textContent='Renaming…';
+ const r=await post('/api/spotify/rename-folder',
+   {group:ctx.group,outdir:ctx.outdir,folder_name:name.trim()});
+ if(r.error){b.disabled=false;b.textContent='Rename folder';
+  $('renamemsg').textContent=r.error;return}
+ closeModal();
+ toast(r.message||('Folder renamed to "'+r.folder+'"'));
+ pollNow();
+}
 
 /* ---------- settings tabs ---------- */
 const SETTABS=[['appearance','Appearance'],['updates','Updates'],
@@ -972,20 +1304,28 @@ function jobHTML(j){
 }
 function queueHTML(s){
  const order=[],groups={};
- s.forEach(j=>{if(j.group){if(!groups[j.group]){groups[j.group]=[];order.push({g:j.group})}groups[j.group].push(j)}else order.push({j})});
+ s.forEach(j=>{if(j.group){const k=j.group+'|'+(j.outdir||'');
+   if(!groups[k]){groups[k]=[];order.push({g:j.group,k})}groups[k].push(j)}
+  else order.push({j})});
  return order.map(o=>{
   if(o.j)return jobHTML(o.j);
-  const js=groups[o.g];if(js.length<2)return jobHTML(js[0]);
+  const js=groups[o.k];if(js.length<2&&!js[0].spotify)return jobHTML(js[0]);
   const done=js.filter(j=>j.state=='done').length,bad=js.filter(j=>['error','cancelled'].includes(j.state)).length;
   const act=js.filter(j=>['downloading','processing'].includes(j.state));
   const pct=js.reduce((a,j)=>a+j.pct,0)/js.length,sp=act.reduce((a,j)=>a+(j.speed||0),0);
-  const kk=esc(o.g).replace(/'/g,'&#39;');
-  return `<div class="group ${colSet.has(o.g)?'closed':''}">
-   <button class="ghead" onclick="togGroup(this.dataset.k)" data-k="${kk}">
+  const j0=js[0],pend=js.map(j=>j.pending_folder).find(Boolean);
+  return `<div class="group ${colSet.has(o.k)?'closed':''}">
+   <div class="ghead">
+    <button class="gmain" onclick="togGroup(this.dataset.k)" data-k="${esc(o.k)}"
+      aria-label="Toggle ${esc(o.g)}">
      <span class="chev">${ic('chev')}</span>
      <span class="gt"><b>${esc(o.g.replace(/^(Playlist|Spotify): /,''))}</b>
-     <small>${done} / ${js.length} done${bad?' · '+bad+' failed':''}${act.length?' · '+act.length+' downloading':''}${sp?' · '+fmtS(sp):''}</small></span>
-     <span class="pct num">${pct.toFixed(0)}%</span></button>
+     <small>${done} / ${js.length} done${bad?' · '+bad+' failed':''}${act.length?' · '+act.length+' downloading':''}${sp?' · '+fmtS(sp):''}${j0.spotify&&j0.outdir?' · '+esc(j0.outdir):''}${pend?' · <span class="pendbadge">renames to “'+esc(pend)+'” when the current track finishes</span>':''}</small></span>
+    </button>
+    ${j0.spotify?`<button class="renamebtn" title="Rename this playlist folder — works while downloading"
+      data-g="${esc(o.g)}" data-o="${esc(j0.outdir||'')}" data-f="${esc(pend||j0.folder||'')}"
+      onclick="renameOpen(this)">${ic('edit')} Rename folder</button>`:''}
+    <span class="pct num">${pct.toFixed(0)}%</span></div>
    <div class="gbar"><i style="width:${pct}%"></i></div>
    <div class="gbody">${js.map(jobHTML).join('')}</div></div>`;
  }).join('');
@@ -1003,7 +1343,9 @@ async function pollNow(){
   lastDone=doneNow;firstPoll=false;
   railQueue(s);
   const list=$('list');if(!list)return;
-  if(!s.length){list.innerHTML='<div class="empty"><b>Queue is empty</b>Paste a link above and press Preview.</div>';$('sum').textContent=''}
+  if(!s.length){list.innerHTML='<div class="empty"><b>Queue is empty</b>'+(cur=='spotify'
+    ?'Preview your playlists above and press Download all — each one lands in its own folder.'
+    :'Paste a link above and press Preview.')+'</div>';$('sum').textContent=''}
   else{const done=s.filter(j=>j.state=='done').length;
     $('sum').textContent=done+' / '+s.length+' done'+(active?' · '+active+' active':'');
     list.innerHTML=queueHTML(s)}
@@ -1014,31 +1356,51 @@ function pollLoop(){pollNow();pollTimer=setTimeout(pollLoop,900)}
 /* ---------- clipboard + drag/drop + keys ---------- */
 let lastClip='';
 async function clipCheck(){
- if(cur!='download')return;
+ if(cur!='download'&&cur!='spotify')return;
  try{
   const t=(await navigator.clipboard.readText()).trim();
   if(t&&t!=lastClip&&/^https?:\/\/\S+$/.test(t)&&/(youtube\.com|youtu\.be|open\.spotify\.com)/.test(t)
-     &&!($('urls')&&$('urls').value.includes(t))){
+     &&!(($('urls')&&$('urls').value.includes(t))||($('spurls')&&$('spurls').value.includes(t)))){
     lastClip=t;$('clipu').textContent=t;$('clipbar').classList.add('show');
   }
  }catch(e){}
 }
-function useClip(){$('urls').value=($('urls').value.trim()?$('urls').value.trim()+'\n':'')+lastClip+'\n';$('clipbar').classList.remove('show');preview()}
+function useClip(){
+ if(/open\.spotify\.com/.test(lastClip)){
+  if(cur!='spotify')go('spotify');
+  spText=(spText.trim()?spText.trim()+'\n':'')+lastClip+'\n';
+  const el=$('spurls');if(el)el.value=spText;
+  const cb=$('clipbar');if(cb)cb.classList.remove('show');
+  spPreview();return;
+ }
+ if(cur!='download')go('download');
+ $('urls').value=($('urls').value.trim()?$('urls').value.trim()+'\n':'')+lastClip+'\n';
+ $('clipbar').classList.remove('show');preview();
+}
 window.addEventListener('focus',clipCheck);
 document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
 document.addEventListener('drop',async e=>{
  e.preventDefault();document.body.classList.remove('drag');
- if(cur!='download')go('download');
  const f=e.dataTransfer.files&&e.dataTransfer.files[0];
  let x=f?await f.text():e.dataTransfer.getData('text');
  x=(x||'').split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')).join('\n');
- if(x&&$('urls')){$('urls').value=($('urls').value.trim()?$('urls').value.trim()+'\n':'')+x+'\n';preview()}
+ if(!x)return;
+ const spOnly=/open\.spotify\.com/.test(x)&&!/(youtube\.com|youtu\.be)/.test(x);
+ if(spOnly||cur=='spotify'){
+  if(cur!='spotify')go('spotify');
+  spText=(spText.trim()?spText.trim()+'\n':'')+x+'\n';
+  const el=$('spurls');if(el)el.value=spText;
+  spPreview();return;
+ }
+ if(cur!='download')go('download');
+ if($('urls')){$('urls').value=($('urls').value.trim()?$('urls').value.trim()+'\n':'')+x+'\n';preview()}
 });
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key=='Enter'&&cur=='download'){e.preventDefault();preview()}
+ if((e.ctrlKey||e.metaKey)&&e.key=='Enter'&&cur=='spotify'){e.preventDefault();spPreview()}
  if(e.key=='Escape')closeModal();
- if(e.altKey&&['1','2','3','4'].includes(e.key)){e.preventDefault();go(TABS[+e.key-1][0])}
+ if(e.altKey&&['1','2','3','4','5'].includes(e.key)){e.preventDefault();go(TABS[+e.key-1][0])}
 });
 
 /* ---------- external dependencies ---------- */

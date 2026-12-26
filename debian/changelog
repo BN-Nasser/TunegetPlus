@@ -1,3 +1,15 @@
+tunegetplus (1.7.7) noble; urgency=medium
+
+  * Dedicated Spotify tab (desktop + Android), separate from YouTube
+    downloads. Storage folder chosen first, saved and changeable;
+    paste many playlist links at once, preview them, and each
+    playlist downloads automatically into its own subfolder named
+    after the playlist. Folder names are editable per playlist
+    before and while downloading; finished files move, remaining
+    tracks follow, collisions are suffixed, never merged.
+
+ -- Mohamed Nasser <mohamed.bn.nasser2001@gmail.com>  Sat, 26 Dec 2026 10:00:00 +0200
+
 tunegetplus (1.7.6) noble; urgency=medium
 
   * In-app update for Tuneget itself (desktop + Android): checks GitHub

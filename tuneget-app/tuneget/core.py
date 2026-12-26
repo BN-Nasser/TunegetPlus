@@ -84,7 +84,7 @@ def refresh_ffmpeg(force=False):
 
 
 refresh_ffmpeg(force=True)
-SETTINGS = {"cookies_file": None, "cookies_browser": None, "ratelimit": None, "embed": True, "chapters": True, "skip_known": True, "proxy": None}  # optional, helps when YouTube asks "confirm you're not a bot"
+SETTINGS = {"cookies_file": None, "cookies_browser": None, "ratelimit": None, "embed": True, "chapters": True, "skip_known": True, "proxy": None, "spotify_outdir": None}  # spotify_outdir: persisted Spotify base folder
 def _settings_path():
     return os.path.join(data_dir(), "settings.json")
 def load_settings():
@@ -105,6 +105,27 @@ load_settings()
 def default_dir():
     d = os.path.join(os.path.expanduser("~"), "Downloads", "Tuneget")
     os.makedirs(d, exist_ok=True)
+    return d
+
+
+def get_spotify_base_dir():
+    """The persisted Spotify base folder (chosen first in the Spotify
+    tab, changeable any time). Defaults under the Tuneget folder."""
+    saved = SETTINGS.get("spotify_outdir")
+    d = os.path.abspath(os.path.expanduser(saved)) if saved else \
+        os.path.join(default_dir(), "Spotify")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def set_spotify_base_dir(path):
+    """Persist the Spotify base folder; survives restarts (settings.json)."""
+    if not path or not str(path).strip():
+        raise ValueError("Choose a base folder for Spotify downloads")
+    d = os.path.abspath(os.path.expanduser(str(path).strip()))
+    os.makedirs(d, exist_ok=True)
+    SETTINGS["spotify_outdir"] = d
+    save_settings()
     return d
 
 
@@ -193,7 +214,9 @@ def preview(urls):
             return {"url": u, "kind": r["kind"], "title": r["title"], "count": r["count"],
                     "duration": r.get("duration"), "chapters": r.get("chapters", []),
                     "entries": [e.get("title") for e in r.get("entries", [])][:5],
-                    "items": r.get("entries", [])[:500], "thumbnail": r.get("thumbnail"), "uploader": r.get("uploader")}
+                    "items": r.get("entries", [])[:500], "thumbnail": r.get("thumbnail"), "uploader": r.get("uploader"),
+                    "spotify_kind": r.get("spotify_kind"),
+                    "folder_name": r.get("folder_name")}
         except Exception as e:
             return {"url": u, "error": str(e).replace("ERROR: ", "")[:300]}
     with ThreadPoolExecutor(max_workers=4) as ex:
@@ -208,12 +231,16 @@ def analyze(url):
         except Exception:
             f = None
         if f and f["entries"]:
-            return {"kind": "spotify", "title": f["name"], "count": len(f["entries"]), "formats": [],
+            return {"kind": "spotify", "spotify_kind": f.get("kind"),
+                    "title": f["name"], "count": len(f["entries"]), "formats": [],
                     "thumbnail": f.get("thumbnail"),
+                    "folder_name": sanitize_folder_name(f["name"]),
                     "duration": sum(e["duration"] or 0 for e in f["entries"]) or None,
                     "entries": f["entries"][:500], "chapters": [], "subtitles": []}
         i = spotify.read(url)
-        return {"kind": "spotify", "title": i["name"], "count": len(i["songs"]), "formats": [],
+        return {"kind": "spotify", "spotify_kind": i.get("kind"),
+                "title": i["name"], "count": len(i["songs"]), "formats": [],
+                "folder_name": sanitize_folder_name(i["name"]),
                 "entries": [{"index": n, "title": f"{t.artist} - {t.name}",
                              "duration": getattr(t, "duration", None),
                              "thumb": getattr(t, "cover_url", None),
@@ -308,6 +335,52 @@ def clean(s):
     return re.sub(r'[\\/:*?"<>|]+', "_", s or "").strip(" .")[:120] or "untitled"
 
 
+_WINDOWS_RESERVED = {"con", "prn", "aux", "nul"} | \
+    {"com%d" % i for i in range(1, 10)} | {"lpt%d" % i for i in range(1, 10)}
+
+
+def sanitize_folder_name(name, fallback="Spotify playlist"):
+    """One safe folder name from a playlist title or a user edit.
+
+    Never a path: separators and traversal ("../../etc", "a/b", "C:\\x")
+    are flattened, control/illegal characters become "_", leading dots
+    and trailing dots/spaces (Windows) are stripped, reserved device
+    names get a suffix, and the result is length-capped. Empty input
+    falls back (the playlist name, or a generic label)."""
+    s = re.sub(r"[\x00-\x1f\x7f]", " ", str(name or ""))
+    s = re.sub(r'[\\/:*?"<>|]+', "_", s)
+    s = re.sub(r"\s+", " ", s).strip(" .")
+    s = s.lstrip(".").strip(" .")[:100].strip(" .")
+    if not s or s in (".", ".."):
+        s = re.sub(r'[\\/:*?"<>|]+', "_", str(fallback or "")).strip(" .")[:100] \
+            or "Spotify playlist"
+    if s.split(".")[0].casefold() in _WINDOWS_RESERVED:
+        s += "_"
+    return s
+
+
+def dedupe_folder_name(name, used):
+    """`name`, or `name (2)`, `name (3)`... if already in `used`
+    (case-insensitive, so Windows/macOS filesystems stay distinct)."""
+    name = sanitize_folder_name(name)
+    if name.casefold() not in used:
+        return name
+    for n in range(2, 1000):
+        cand = "%s (%d)" % (name[:94].rstrip(" ."), n)
+        if cand.casefold() not in used:
+            return cand
+    return name + " (1000)"
+
+
+def dedupe_folder_names(names):
+    used, out = set(), []
+    for n in names:
+        d = dedupe_folder_name(n, used)
+        used.add(d.casefold())
+        out.append(d)
+    return out
+
+
 class Job:
     _ids = itertools.count(1)
 
@@ -332,6 +405,9 @@ class Job:
                 "pct": round(self.pct, 1), "speed": self.speed, "eta": self.eta,
                 "elapsed": el, "size": self.size, "error": self.error, "file": self.file,
                 "mode": self.mode, "quality": self.quality, "afmt": self.afmt, "outdir": self.outdir,
+                "spotify": self.url == "spotdl",
+                "folder": os.path.basename(self.outdir.rstrip("/\\")) if self.url == "spotdl" else None,
+                "pending_folder": self.opts.get("pending_folder"),
                 "run_at": self.opts.get("run_at"), "format_id": self.opts.get("format_id"),
                 "warning": self.warning}
 
@@ -348,6 +424,10 @@ class Manager:
     def __init__(self, workers=3, store=None):
         self.store = store if store is not None else Store()
         self.jobs, self.lock, self.q = [], threading.Lock(), queue.Queue()
+        # Folder renames requested while a track is being written are
+        # held here and applied between tracks (see rename_group_folder).
+        self._folder_lock = threading.Lock()
+        self._pending_renames = {}  # outdir -> {folder, target, group}
         self.ws = [threading.Thread(target=self._work, daemon=True) for _ in range(workers)]
         for w in self.ws:
             w.start()
@@ -399,29 +479,91 @@ class Manager:
 
     # ---- expanding links into jobs
     def add(self, urls, mode="video", quality="best", afmt="mp3", bitrate="192", outdir=None, **opts):
-        """opts: format_id, subs (list of lang), split_chapters (bool), ratelimit_kbps, run_at (unix time)"""
+        """opts: format_id, subs (list of lang), split_chapters (bool),
+        ratelimit_kbps, run_at (unix time). Spotify organization:
+        spotify_items=[{url, folder|folder_name}] and/or folder_name /
+        folder_names (dict by url, or list parallel to urls) choose each
+        playlist's subfolder under `outdir` (the base folder); names are
+        sanitized and de-duplicated within the batch with " (2)" etc."""
         outdir = outdir or default_dir()
         os.makedirs(outdir, exist_ok=True)
-        added, errors, skipped = [], [], []
-        for url in [u.strip() for u in urls if u.strip()]:
+        entries = []  # (url, folder_name|None)
+        seen_urls = set()
+        for item in opts.pop("spotify_items", None) or []:
+            if isinstance(item, dict) and str(item.get("url") or "").strip():
+                u = str(item["url"]).strip()
+                entries.append((u, item.get("folder_name", item.get("folder"))))
+                seen_urls.add(u)
+        folder_names = opts.pop("folder_names", None)
+        single_folder = opts.pop("folder_name", None)
+        url_list = [u.strip() for u in (urls or []) if u and u.strip()]
+        for i, u in enumerate(url_list):
+            if u in seen_urls:
+                continue
+            folder = single_folder
+            if isinstance(folder_names, dict):
+                folder = folder_names.get(u, folder)
+            elif isinstance(folder_names, (list, tuple)) and i < len(folder_names):
+                folder = folder_names[i]
+            entries.append((u, folder))
+            seen_urls.add(u)
+        added, errors, skipped, playlists = [], [], [], []
+        used_folders = set()  # within this batch, per base folder
+        for url, folder_name in entries:
             try:
                 if SETTINGS["skip_known"] and not opts.get("force") and self.store.in_history(url, mode):
                     skipped.append(url)
                     continue
-                for j in self._expand(url, mode, quality, afmt, bitrate, outdir, opts):
+                jobs = self._expand(url, mode, quality, afmt, bitrate, outdir, opts,
+                                    folder_name=folder_name)
+                self._dedupe_spotify_folder(jobs, used_folders)
+                for j in jobs:
                     self._enqueue(j)
                     added.append(j.id)
+                if jobs and jobs[0].url == "spotdl":
+                    playlists.append({"url": url, "tracks": len(jobs),
+                                      "folder": os.path.basename(jobs[0].outdir),
+                                      "outdir": jobs[0].outdir,
+                                      "group": jobs[0].group})
             except Exception as e:
                 errors.append({"url": url, "error": re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")[:300]})
-        return {"added": added, "errors": errors, "skipped": skipped}
+        return {"added": added, "errors": errors, "skipped": skipped,
+                "playlists": playlists}
 
-    def _expand(self, url, mode, quality, afmt, bitrate, outdir, opts):
+    @staticmethod
+    def _dedupe_spotify_folder(jobs, used):
+        """Two playlists in one batch never share a folder: the second
+        "Chill" becomes "Chill (2)" (jobs + group updated together)."""
+        if not jobs or jobs[0].url != "spotdl" or not jobs[0].group:
+            return
+        base = os.path.dirname(jobs[0].outdir)
+        name = os.path.basename(jobs[0].outdir)
+        final = dedupe_folder_name(name, used)
+        used.add(final.casefold())
+        if final != name:
+            for j in jobs:
+                j.outdir = os.path.join(base, final)
+                j.group = "Spotify: " + final
+
+    def _expand(self, url, mode, quality, afmt, bitrate, outdir, opts, folder_name=None):
         if spotify.is_spotify(url):
             info = spotify.read(url, afmt, bitrate)
             multi = info["kind"] != "track"
-            sub = os.path.join(outdir, clean(info["name"])) if multi else outdir
+            # Automatic organization: every playlist/album/artist gets
+            # its own subfolder under the chosen base folder, named
+            # after it unless the user edited the name before download.
+            if folder_name is not None and str(folder_name).strip():
+                folder = sanitize_folder_name(folder_name, fallback=info["name"])
+            elif multi:
+                folder = sanitize_folder_name(info["name"])
+            else:
+                folder = None
+            sub = os.path.join(outdir, folder) if folder else outdir
+            if folder and os.path.commonpath([os.path.abspath(outdir),
+                                               os.path.abspath(sub)]) != os.path.abspath(outdir):
+                raise RuntimeError("Invalid folder name")
             out = [Job("spotdl", f"{t.artist} - {t.name}", "audio", quality, afmt, bitrate, sub,
-                       group=("Spotify: " + info["name"]) if multi else None, meta=t, opts=opts) for t in info["songs"]]
+                       group=("Spotify: " + folder) if folder else None, meta=t, opts=dict(opts)) for t in info["songs"]]
             if not out:
                 raise RuntimeError("No tracks found (private or unavailable Spotify link)")
             return out
@@ -444,12 +586,181 @@ class Manager:
             return out
         return [Job(info.get("webpage_url") or url, info.get("title") or url, mode, quality, afmt, bitrate, outdir, opts=opts)]
 
+    # ---- renaming a playlist folder, even while it downloads
+    def rename_group_folder(self, new_name, group=None, outdir=None):
+        """Rename a Spotify playlist's folder at any time.
+
+        Safe approach: if no track of the group is being written, the
+        folder is renamed on disk immediately and every job (done,
+        queued, paused) is pointed at the new path. If a track IS
+        downloading/processing, the rename is queued as pending and
+        applied the moment that track finishes, before the next queued
+        track starts -- the worker writes through a path template, so
+        renaming under it could split the playlist across two folders
+        or fail on Windows file locks. No file is ever overwritten:
+        a colliding target gets a " (2)" suffix, reported back."""
+        with self._folder_lock:
+            jobs = [j for j in self.jobs if j.url == "spotdl" and j.group
+                    and (outdir is None or j.outdir == outdir)
+                    and (group is None or j.group == group)]
+            if not jobs:
+                raise ValueError("Playlist not found in the queue")
+            current = jobs[0].outdir
+            base = os.path.dirname(current)
+            folder = sanitize_folder_name(new_name,
+                                          fallback=os.path.basename(current))
+            if folder.casefold() == os.path.basename(current).casefold():
+                return {"ok": True, "pending": False, "folder": folder,
+                        "outdir": current, "group": jobs[0].group}
+            taken = {os.path.basename(p).casefold() for p in
+                     (os.listdir(base) if os.path.isdir(base) else [])}
+            taken.discard(os.path.basename(current).casefold())
+            # A target that is an existing empty folder may be reused;
+            # anything with content (or a file) is never merged into.
+            target = os.path.join(base, folder)
+            if os.path.lexists(target) and not (
+                    os.path.isdir(target) and not os.listdir(target)):
+                folder = dedupe_folder_name(folder, taken)
+                target = os.path.join(base, folder)
+            active = any(j.state in ("downloading", "processing")
+                         for j in jobs)
+            if active:
+                self._pending_renames[current] = {
+                    "folder": folder, "target": target,
+                    "group": jobs[0].group}
+                for j in jobs:
+                    j.opts["pending_folder"] = folder
+                    j.opts["pending_outdir"] = target
+                return {"ok": True, "pending": True, "folder": folder,
+                        "outdir": target, "group": jobs[0].group,
+                        "message": "Renames to \"%s\" as soon as the "
+                                   "current track finishes." % folder}
+            return self._apply_rename_locked(jobs, current, folder, target)
+
+    def _apply_rename_locked(self, jobs, current, folder, target, schedule_retry=True):
+        """Rename on disk + repoint jobs. Caller holds _folder_lock and
+        has checked no track of the group is being written."""
+        base = os.path.dirname(current)
+        # Re-check collisions at apply time (the target may have been
+        # created while a pending rename waited).
+        if os.path.lexists(target) and os.path.abspath(target) != \
+                os.path.abspath(current) and not (
+                os.path.isdir(target) and not os.listdir(target)):
+            taken = {n.casefold() for n in
+                     (os.listdir(base) if os.path.isdir(base) else [])}
+            taken.discard(os.path.basename(current).casefold())
+            folder = dedupe_folder_name(folder, taken)
+            target = os.path.join(base, folder)
+        try:
+            if os.path.isdir(current):
+                if os.path.isdir(target) and not os.listdir(target):
+                    os.rmdir(target)
+                os.rename(current, target)
+            else:
+                os.makedirs(target, exist_ok=True)
+        except OSError as e:
+            # Locked (e.g. Windows): keep it pending and retry in the
+            # background instead of losing the user's rename.
+            self._pending_renames[current] = {
+                "folder": folder, "target": target, "group": jobs[0].group}
+            for j in jobs:
+                j.opts["pending_folder"] = folder
+                j.opts["pending_outdir"] = target
+            if schedule_retry:
+                self._schedule_rename_retry(current)
+            return {"ok": True, "pending": True, "folder": folder,
+                    "outdir": target, "group": jobs[0].group,
+                    "message": "Folder is in use (%s); the rename will "
+                               "apply automatically." % e}
+        self._pending_renames.pop(current, None)
+        new_group = "Spotify: " + folder
+        for j in jobs:
+            if j.file and os.path.abspath(os.path.dirname(j.file)) == \
+                    os.path.abspath(current):
+                j.file = os.path.join(target, os.path.basename(j.file))
+            j.outdir = target
+            j.group = new_group
+            j.opts.pop("pending_folder", None)
+            j.opts.pop("pending_outdir", None)
+        self._persist()
+        return {"ok": True, "pending": False, "folder": folder,
+                "outdir": target, "group": new_group}
+
+    def _maybe_apply_pending(self, group, exclude_id=None):
+        """Apply a pending rename once no track of the group is active
+        (called when a track finishes, and before a queued one starts)."""
+        if not group:
+            return
+        with self._folder_lock:
+            for current, pend in list(self._pending_renames.items()):
+                if pend["group"] != group:
+                    continue
+                jobs = [j for j in self.jobs if j.url == "spotdl"
+                        and j.outdir == current]
+                if any(j.state in ("downloading", "processing")
+                       and j.id != exclude_id for j in jobs):
+                    return
+                if jobs:
+                    self._apply_rename_locked(jobs, current,
+                                              pend["folder"], pend["target"])
+                else:
+                    self._pending_renames.pop(current, None)
+                return
+
+    def _schedule_rename_retry(self, current, attempts=30):
+        def retry(left):
+            time.sleep(2)
+            with self._folder_lock:
+                pend = self._pending_renames.get(current)
+                if not pend:
+                    return
+                jobs = [j for j in self.jobs if j.url == "spotdl"
+                        and j.outdir == current]
+                if any(j.state in ("downloading", "processing")
+                       for j in jobs):
+                    pass  # the finisher applies it; keep waiting below
+                elif jobs:
+                    r = self._apply_rename_locked(
+                        jobs, current, pend["folder"], pend["target"],
+                        schedule_retry=False)
+                    if not r.get("pending"):
+                        return
+                else:
+                    self._pending_renames.pop(current, None)
+                    return
+            if left > 1:
+                retry(left - 1)
+        threading.Thread(target=retry, args=(attempts,), daemon=True,
+                         name="folder-rename-retry").start()
+
+    def _wait_for_pending_rename(self, j):
+        """A queued Spotify track never starts into a folder that is
+        about to be renamed: wait for the active track to finish and
+        the rename to apply, then start into the new folder."""
+        while j.group and not j.cancel:
+            with self._folder_lock:
+                pend = self._pending_renames.get(j.outdir)
+                if not pend or pend["group"] != j.group:
+                    return
+                others_active = any(
+                    x.state in ("downloading", "processing") and x.id != j.id
+                    for x in self.jobs
+                    if x.url == "spotdl" and x.outdir == j.outdir)
+            if not others_active:
+                self._maybe_apply_pending(j.group, exclude_id=j.id)
+                return
+            time.sleep(0.2)
+
     # ---- worker
     def _work(self):
         while True:
             j = self.q.get()
             if j.cancel or j.state in ("cancelled", "paused"):
                 continue
+            if j.url == "spotdl":
+                self._wait_for_pending_rename(j)
+                if j.cancel or j.state in ("cancelled", "paused"):
+                    continue
             outcome = None
             try:
                 self._run(j)
@@ -462,6 +773,11 @@ class Manager:
                 j.error = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")[:300]
                 outcome = "error"
             j.finished = time.time()
+            if j.url == "spotdl":
+                # Between tracks: apply a rename requested while this
+                # track was downloading, before history/queue persist
+                # and before the next queued track starts.
+                self._maybe_apply_pending(j.group, exclude_id=j.id)
             if outcome == "done":
                 self.store.add_history(j.url if j.url != "spotdl" else f"spotify:{j.title}", j.title, j.file, j.mode, j.size)
             # Persist before the terminal state is visible: a one-shot

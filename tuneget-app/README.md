@@ -9,12 +9,12 @@ Paste links, preview exactly what will be fetched (thumbnails included), pick qu
 
 - **Preview that actually previews**: every link shows its real thumbnail; a playlist shows every video as a YouTube-style list — thumbnail, title, channel, duration — with checkboxes, select all/none and range selection (e.g. `1-10`) before anything downloads.
 - **Videos and playlists**: several links at once, best quality down to 240p, exact format table (resolution, fps, codec, size) when you want a specific format, or audio only (mp3, m4a, opus).
-- **Spotify**: tracks, albums and public playlists via [spotdl](https://github.com/spotdl/spotify-downloader).
+- **Spotify tab**: paste many playlist/album/artist/track links at once (via external [spotdl](https://github.com/spotdl/spotify-downloader)). Choose the base folder first — it is saved and remembered — and every playlist automatically gets its own subfolder named after it. The folder name is editable per playlist before downloading, and from the queue even while it downloads (the rename applies safely between tracks). Preview shows cover, track count and the exact destination folder; format/bitrate and Download all are one click.
 - **A queue that behaves**: pause, resume, cancel, retry, schedule for later, collapsible playlist groups, speed limit, concurrent fragments, and the queue survives restarts. Already-downloaded items are skipped.
 - **The extras competitors charge for**: SponsorBlock (remove or mark), subtitle language picker with embedding, chapter markers or split-by-chapter files, trim a section (`01:30-04:00`), filename templates, proxy support, browser-cookies import for bot checks, drag-and-drop links, clipboard link detection, completion notifications, Jellyfin/Plex library refresh.
 - **Search, import list, subscriptions** (follow a channel, get new videos), **library**, **health** page and a real **self test**.
 - **One engine** for the app window, the terminal, and other apps — see [ENGINE.md](tuneget-app/ENGINE.md) for the JSON contract Rukn uses.
-- Six themes (Graphite, Paper, Midnight, Forest, Plum, Sand) plus a custom accent color and tabbed Settings (Appearance, Dependencies, Health, Advanced), keyboard friendly (`Ctrl+Enter` previews, `Alt+1…4` switches sections).
+- Six themes (Graphite, Paper, Midnight, Forest, Plum, Sand) plus a custom accent color and tabbed Settings (Appearance, Dependencies, Health, Advanced), keyboard friendly (`Ctrl+Enter` previews, `Alt+1…5` switches sections).
 
 | Dark | Light |
 |---|---|

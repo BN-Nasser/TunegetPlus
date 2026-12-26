@@ -6,14 +6,23 @@ audio (and Spotify links through the same engine family) on-device.
 - **Engine:** yt-dlp + ffmpeg on the phone (youtubedl-android), updated
   from Settings. Nothing is uploaded.
 - **UI:** Capacitor shell with a mobile-first interface — bottom tabs
-  (Download / Search / Library / Settings), 6 themes, accent colors,
-  English + Arabic (RTL).
+  (Download / Spotify / Search / Library / Settings), 6 themes, accent
+  colors, English + Arabic (RTL).
+- **Spotify tab:** separate tab; storage/base folder is chosen first
+  (default `Downloads/Tuneget`, or any folder via Android's picker,
+  saved persistently, changeable anytime), then paste/share many
+  playlist/album links. Each playlist automatically downloads into
+  its own subfolder named after it; the folder name is editable
+  before and while downloading (finished tracks move, queued/active
+  tracks follow). Preview (name/cover/track list) comes from
+  Spotify's public embed; track audio is matched on-device with
+  yt-dlp (spotdl is Python and cannot run on Android).
 - **Features:** paste or share a link from YouTube/Spotify/browser,
   preview with thumbnail, playlist item picker, quality up to 4K,
   audio MP3/M4A/Opus with bitrate, queue with progress/cancel/retry,
   YouTube search, library history, subtitles, SponsorBlock, Wi-Fi only,
   notifications, parallel downloads.
-- **Files:** saved to `Downloads/Tuneget`.
+- **Files:** saved to the chosen base folder (default `Downloads/Tuneget`), playlists in per-playlist subfolders.
 - **In-app update:** checks GitHub Releases on launch and daily in the
   background (Android may defer background checks); a notification
   outside the app opens the update screen, the APK downloads inside

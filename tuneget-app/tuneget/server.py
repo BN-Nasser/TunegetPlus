@@ -71,6 +71,7 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/config":
             core.refresh_ffmpeg()
             return self._send(200, {"app": APP_NAME, "version": __version__, "outdir": core.default_dir(),
+                                    "spotify_outdir": core.get_spotify_base_dir(),
                                     "ffmpeg": core.HAS_FFMPEG, "video_q": core.VIDEO_QUALITIES,
                                     "audio_fmt": core.AUDIO_FORMATS, "bitrates": core.AUDIO_BITRATES,
                                     "deps": _deps_status(),
@@ -184,8 +185,23 @@ class H(BaseHTTPRequestHandler):
             return S(200, {"ok": True, **r, "deps": deps.status()})
         if p == "/api/add":
             opts = {k: d[k] for k in ("format_id", "subs", "split_chapters", "ratelimit_kbps", "run_at", "force", "sponsorblock", "filename_template", "proxy", "concurrent_fragments", "trim") if d.get(k)}
+            # Spotify organization: per-playlist editable folder names.
+            for k in ("spotify_items", "folder_name", "folder_names"):
+                if d.get(k):
+                    opts[k] = d[k]
             return S(200, MGR.add(d.get("urls") or [], d.get("mode", "video"), d.get("quality", "best"), d.get("afmt", "mp3"),
                                   str(d.get("bitrate", "192")), d.get("outdir") or None, **opts))
+        if p == "/api/spotify/base-folder":
+            # Chosen first in the Spotify tab; persisted across restarts.
+            return S(200, {"ok": True,
+                           "spotify_outdir": core.set_spotify_base_dir(
+                               d.get("path") or d.get("spotify_outdir") or "")})
+        if p == "/api/spotify/rename-folder":
+            # Works before, during (pending until the current track
+            # finishes) and after downloading.
+            return S(200, MGR.rename_group_folder(
+                d.get("folder_name") or d.get("folder") or "",
+                group=d.get("group"), outdir=d.get("outdir")))
         if p == "/api/update/download":
             return S(200, update.start_download(
                 os.path.join(core.default_dir(), "updates")))
@@ -277,7 +293,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/open-folder":
             open_folder(d["path"]); return S(200, {})
         if p == "/api/settings":
-            for k in ("cookies_file", "cookies_browser", "ratelimit", "embed", "chapters", "skip_known", "proxy"):
+            for k in ("cookies_file", "cookies_browser", "ratelimit", "embed", "chapters", "skip_known", "proxy", "spotify_outdir"):
                 if k in d:
                     core.SETTINGS[k] = d[k] or None if k not in ("embed", "chapters", "skip_known") else bool(d[k])
             core.save_settings(); return S(200, core.SETTINGS)
