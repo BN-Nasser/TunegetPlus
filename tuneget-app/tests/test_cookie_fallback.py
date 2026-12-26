@@ -46,7 +46,7 @@ class TestCookieFallback(unittest.TestCase):
                         "video", "720", "mp3", "192", self.tmp)
 
     def run_job(self, j):
-        with mock.patch.object(core.yt_dlp, "YoutubeDL", FakeYoutubeDL, create=True):
+        with mock.patch.object(core, "yt_dlp", mock.Mock(YoutubeDL=FakeYoutubeDL)):
             self.mgr._run(j)
 
     def test_cookie_failure_retries_once_without_cookies(self):
