@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.8 — 2026-12-26 (collapsible playlists, organized queue)
+- **Every playlist is one collapsible group** in the queue, desktop
+  and Android, YouTube and Spotify alike: cover, name, done/total,
+  downloading/waiting/failed pills and the overall percentage stay
+  visible while folded; expanding shows every video/track inside,
+  numbered, each with its own thumbnail, progress bar, speed and ETA.
+- Queue toolbar with All / Active / Done / Failed filters and
+  Expand all / Collapse all. Large playlists (over 8 items) and
+  finished playlists start folded; your fold choices are remembered.
+- Android: YouTube playlist downloads now keep each video's real
+  title and thumbnail and group under the playlist name (before,
+  every item carried the playlist title in a flat list).
+- Desktop jobs carry thumbnails from the playlist entries, so the
+  queue looks like the playlist you picked.
+
 ## 1.7.7 — 2026-12-26 (Spotify tab, playlist folders)
 - **Dedicated Spotify tab** on desktop and Android, separate from the
   YouTube Download tab; Spotify links pasted, dropped or shared route

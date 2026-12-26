@@ -409,7 +409,9 @@ class Job:
                 "folder": os.path.basename(self.outdir.rstrip("/\\")) if self.url == "spotdl" else None,
                 "pending_folder": self.opts.get("pending_folder"),
                 "run_at": self.opts.get("run_at"), "format_id": self.opts.get("format_id"),
-                "warning": self.warning}
+                "warning": self.warning,
+                "thumb": (self.meta.get("cover_url") or self.meta.get("thumbnail")
+                          or self.meta.get("thumb")) if isinstance(self.meta, dict) else None}
 
 
 class Cancelled(Exception):
@@ -580,11 +582,13 @@ class Manager:
                 if not u.startswith("http"):
                     u = "https://www.youtube.com/watch?v=" + e["id"]
                 out.append(Job(u, f'{i:02d}. {e.get("title") or e["id"]}', mode, quality, afmt, bitrate, sub,
-                               group="Playlist: " + name, opts=opts))
+                               group="Playlist: " + name, meta={"thumb": best_thumbnail(e)},
+                    opts=opts))
             if not out:
                 raise RuntimeError("Playlist is empty or private")
             return out
-        return [Job(info.get("webpage_url") or url, info.get("title") or url, mode, quality, afmt, bitrate, outdir, opts=opts)]
+        return [Job(info.get("webpage_url") or url, info.get("title") or url, mode, quality, afmt, bitrate, outdir,
+                    meta={"thumb": best_thumbnail(info)}, opts=opts)]
 
     # ---- renaming a playlist folder, even while it downloads
     def rename_group_folder(self, new_name, group=None, outdir=None):

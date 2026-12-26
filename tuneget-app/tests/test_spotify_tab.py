@@ -281,10 +281,10 @@ class TestUiWiring(unittest.TestCase):
 
     def test_version_177(self):
         from tuneget import __version__
-        self.assertEqual(__version__, "1.7.7")
+        self.assertEqual(__version__, "1.7.8")
         with open(os.path.join(ROOT, "pyproject.toml"),
                   encoding="utf-8") as f:
-            self.assertIn('version = "1.7.7"', f.read())
+            self.assertIn('version = "1.7.8"', f.read())
 
 
 if __name__ == "__main__":

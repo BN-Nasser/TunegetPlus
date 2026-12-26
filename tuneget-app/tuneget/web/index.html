@@ -181,18 +181,36 @@ table.fmt tr:hover td{background:var(--panel2)}
 .iconbtn{color:var(--mut);padding:5px;border-radius:6px;display:inline-flex}
 .iconbtn:hover{background:var(--panel2);color:var(--tx)}
 .iconbtn svg{width:16px;height:16px}
-.group{border:1px solid var(--line);border-radius:var(--r);margin-bottom:9px;overflow:hidden;background:var(--panel)}
-.ghead{display:flex;gap:12px;align-items:center;padding:13px 16px;cursor:pointer;width:100%;text-align:left}
-.ghead:hover{background:var(--panel2)}
+/* premium organized queue: collapsible playlist groups */
+.qtools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.qtools .sp{flex:1}
+.qchip{padding:6px 13px;border:1px solid var(--line);border-radius:99px;font-size:12.5px;font-weight:650;color:var(--mut);background:var(--panel)}
+.qchip:hover{color:var(--tx);border-color:var(--line2)}
+.qchip.on{background:var(--acc-soft);border-color:var(--acc);color:var(--tx)}
+.qchip b{color:var(--acc);font-weight:800}
+.group{border:1px solid var(--line);border-radius:calc(var(--r) + 4px);margin-bottom:12px;overflow:hidden;background:linear-gradient(180deg,var(--panel2),var(--panel));box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.ghead{display:flex;gap:12px;align-items:center;padding:14px 16px;width:100%;text-align:left}
+.gcover{width:64px;height:40px;border-radius:9px;object-fit:cover;background:var(--inset);flex:none;border:1px solid var(--line)}
+.gcover.sp{width:44px;height:44px;border-radius:11px}
+.gbadge{width:44px;height:44px;border-radius:11px;background:var(--acc-soft);border:1px solid var(--acc);color:var(--acc);display:grid;place-items:center;font-size:19px;flex:none}
 .ghead .gt{flex:1;min-width:0}
-.ghead .gt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ghead .gt small{color:var(--mut)}
-.ghead .pct{font-weight:700;color:var(--acc)}
-.gbar{height:4px;background:var(--inset)} .gbar i{display:block;height:100%;background:var(--acc);transition:width .45s}
-.gbody{padding:10px} .gbody .job{margin-bottom:8px;background:var(--inset)}
+.ghead .gt b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghead .gt small{color:var(--mut);display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.gpill{white-space:nowrap;border:1px solid var(--line);border-radius:99px;padding:1px 9px;font-size:11.5px;font-weight:650;color:var(--mut);background:var(--inset)}
+.gpill b{display:inline;color:var(--tx)} .gpill.act{color:var(--acc);border-color:var(--acc)} .gpill.bad{color:var(--err);border-color:var(--err)} .gpill.ok{color:var(--ok);border-color:var(--ok)}
+.ghead .pct{font-weight:800;color:var(--acc);font-size:17px;min-width:52px;text-align:right}
+.gbar{height:5px;background:var(--inset)} .gbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2,var(--acc)));transition:width .45s}
+.group.alldone .gbar i{background:var(--ok)}
+.gbody{padding:8px 10px 2px}
+.gbody .job{margin-bottom:8px;background:var(--inset);border-color:transparent;padding:11px 13px}
 .group.closed .gbody{display:none}
-.chev{transition:transform .25s;color:var(--faint)}
+.chev{transition:transform .25s;color:var(--acc);display:inline-flex;flex:none}
 .group.closed .chev{transform:rotate(-90deg)}
+.job .jthumb{width:86px;height:48px;border-radius:8px;object-fit:cover;background:var(--panel2);flex:none;border:1px solid var(--line)}
+.job .jidx{flex:none;min-width:30px;text-align:center;font-weight:800;color:var(--faint);font-size:13px}
+.job .jmain{flex:1;min-width:0}
+.job .top{align-items:flex-start}
+@media(max-width:760px){.job .jthumb{width:64px;height:38px}.gcover{display:none}.ghead .pct{min-width:44px}}
 .empty{text-align:center;color:var(--faint);padding:22px 12px;border:1px dashed var(--line2);border-radius:var(--r)}
 .empty b{color:var(--mut);display:block;font-size:15px;margin-bottom:4px}
 
@@ -1280,10 +1298,24 @@ async function stPoll(){
 
 /* ---------- queue ---------- */
 const colSet=new Set(JSON.parse(localStorage.getItem('tg_col')||'[]'));
-function togGroup(k){colSet.has(k)?colSet.delete(k):colSet.add(k);localStorage.setItem('tg_col',JSON.stringify([...colSet]));pollNow()}
-function jobHTML(j){
+const openSet=new Set(JSON.parse(localStorage.getItem('tg_open')||'[]'));
+let qFilter=localStorage.getItem('tg_qfilter')||'all', lastJobs=[];
+function saveCol(){localStorage.setItem('tg_col',JSON.stringify([...colSet]));localStorage.setItem('tg_open',JSON.stringify([...openSet]))}
+function groupKey(j){return j.group+'|'+(j.outdir||'')}
+function isClosed(k,n,done){return openSet.has(k)?false:colSet.has(k)?true:(n>8||done===n)}
+function togGroup(k,closedNow){if(closedNow){openSet.add(k);colSet.delete(k)}else{colSet.add(k);openSet.delete(k)}saveCol();pollNow()}
+function qKeys(){return [...new Set(lastJobs.filter(j=>j.group).map(groupKey))]}
+function expandAll(){qKeys().forEach(k=>{openSet.add(k);colSet.delete(k)});saveCol();pollNow()}
+function collapseAll(){qKeys().forEach(k=>{colSet.add(k);openSet.delete(k)});saveCol();pollNow()}
+function setQFilter(f){qFilter=f;localStorage.setItem('tg_qfilter',f);pollNow()}
+function qMatch(j){return qFilter=='all'||(qFilter=='active'&&['queued','downloading','processing','paused','scheduled'].includes(j.state))||(qFilter=='done'&&j.state=='done')||(qFilter=='failed'&&['error','cancelled'].includes(j.state))}
+function jobHTML(j,idx){
  const dl=j.state=='downloading';
  return `<div class="job ${j.state}"><div class="top">
+   ${idx!=null?`<span class="jidx num">${idx}</span>`:''}
+   ${j.thumb?`<img class="jthumb" src="${esc(j.thumb)}" alt="" loading="lazy" onerror="this.remove()">`:''}
+   <div class="jmain">
+   <div class="top" style="align-items:center">
    <div class="ttl" title="${esc(j.title)}">${esc(j.title)}</div>
    <span class="state ${j.state}">${j.state}</span>
    ${dl||j.state=='queued'?`<button class="iconbtn" title="Pause" onclick="post('/api/pause',{id:${j.id}}).then(pollNow)">${ic('pause')}</button>`:''}
@@ -1291,7 +1323,7 @@ function jobHTML(j){
    ${['queued','scheduled','paused','downloading','processing'].includes(j.state)?`<button class="iconbtn" title="Cancel" onclick="post('/api/cancel',{id:${j.id}}).then(pollNow)">${ic('x')}</button>`:''}
    ${j.state=='error'||j.state=='cancelled'?`<button class="iconbtn" title="Retry" onclick="post('/api/retry',{id:${j.id}}).then(pollNow)">${ic('retry')}</button>`:''}
    ${j.state=='done'?`<button class="iconbtn" title="Open folder" onclick="post('/api/open-folder',{path:'${esc((j.file||'').replace(/\\/g,'/'))}'})">${ic('folder')}</button>`:''}
-  </div>
+   </div>
   <div class="bar"><i style="width:${j.pct}%"></i></div>
   <div class="meta"><span><b class="num">${j.pct.toFixed(0)}%</b></span>
    ${j.mode?`<span>${esc(j.mode)}${j.mode=='video'&&j.quality?' · '+(j.quality=='best'?'best':j.quality+'p'):''}${j.mode=='audio'&&j.afmt?' · '+esc(j.afmt):''}</span>`:''}
@@ -1300,34 +1332,53 @@ function jobHTML(j){
    ${j.state=='scheduled'?`<span>starts ${new Date(j.run_at*1000).toLocaleString()}</span>`:''}
    ${j.state=='done'?`<span class="num">${fmtB(j.size)}</span>`:''}</div>
   ${j.warning?`<div class="err" style="color:var(--warn)">${esc(j.warning)} <button class="btn small" onclick="go('settings','advanced')">Fix in Settings</button></div>`:''}
-  ${j.error?`<div class="err">${esc(j.error)}</div>`:''}</div>`;
+  ${j.error?`<div class="err">${esc(j.error)}</div>`:''}
+   </div></div></div>`;
 }
 function queueHTML(s){
+ lastJobs=s;
+ const cnt=f=>s.filter(j=>f=='all'||(f=='active'&&['queued','downloading','processing','paused','scheduled'].includes(j.state))||(f=='done'&&j.state=='done')||(f=='failed'&&['error','cancelled'].includes(j.state))).length;
+ const tools=`<div class="qtools">${[['all','All'],['active','Active'],['done','Done'],['failed','Failed']].map(([f,l])=>
+   `<button class="qchip ${qFilter==f?'on':''}" onclick="setQFilter('${f}')">${l} <b class="num">${cnt(f)}</b></button>`).join('')}
+   <span class="sp"></span>
+   <button class="qchip" onclick="expandAll()">Expand all</button>
+   <button class="qchip" onclick="collapseAll()">Collapse all</button></div>`;
+ const vis=s.filter(qMatch);
+ if(!vis.length)return tools+'<div class="empty"><b>Nothing here</b>No downloads match this filter.</div>';
  const order=[],groups={};
- s.forEach(j=>{if(j.group){const k=j.group+'|'+(j.outdir||'');
+ vis.forEach(j=>{if(j.group){const k=groupKey(j);
    if(!groups[k]){groups[k]=[];order.push({g:j.group,k})}groups[k].push(j)}
   else order.push({j})});
- return order.map(o=>{
+ return tools+order.map(o=>{
   if(o.j)return jobHTML(o.j);
   const js=groups[o.k];if(js.length<2&&!js[0].spotify)return jobHTML(js[0]);
   const done=js.filter(j=>j.state=='done').length,bad=js.filter(j=>['error','cancelled'].includes(j.state)).length;
   const act=js.filter(j=>['downloading','processing'].includes(j.state));
+  const queued=js.filter(j=>['queued','paused','scheduled'].includes(j.state)).length;
   const pct=js.reduce((a,j)=>a+j.pct,0)/js.length,sp=act.reduce((a,j)=>a+(j.speed||0),0);
   const j0=js[0],pend=js.map(j=>j.pending_folder).find(Boolean);
-  return `<div class="group ${colSet.has(o.k)?'closed':''}">
+  const closed=isClosed(o.k,js.length,done),cover=js.map(j=>j.thumb).find(Boolean);
+  const name=o.g.replace(/^(Playlist|Spotify): /,'');
+  return `<div class="group ${closed?'closed':''} ${done===js.length?'alldone':''}">
    <div class="ghead">
-    <button class="gmain" onclick="togGroup(this.dataset.k)" data-k="${esc(o.k)}"
-      aria-label="Toggle ${esc(o.g)}">
+    <button class="gmain" onclick="togGroup(this.dataset.k,this.dataset.closed=='1')" data-k="${esc(o.k)}" data-closed="${closed?1:0}"
+      aria-expanded="${!closed}" aria-label="${closed?'Expand':'Collapse'} ${esc(name)}">
      <span class="chev">${ic('chev')}</span>
-     <span class="gt"><b>${esc(o.g.replace(/^(Playlist|Spotify): /,''))}</b>
-     <small>${done} / ${js.length} done${bad?' · '+bad+' failed':''}${act.length?' · '+act.length+' downloading':''}${sp?' · '+fmtS(sp):''}${j0.spotify&&j0.outdir?' · '+esc(j0.outdir):''}${pend?' · <span class="pendbadge">renames to “'+esc(pend)+'” when the current track finishes</span>':''}</small></span>
+     ${cover?`<img class="gcover ${j0.spotify?'sp':''}" src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="gbadge">${j0.spotify?'♫':'▦'}</span>`}
+     <span class="gt"><b title="${esc(name)}">${esc(name)}</b>
+     <small><span class="gpill"><b class="num">${done}/${js.length}</b> done</span>
+     ${act.length?`<span class="gpill act"><b class="num">${act.length}</b> downloading${sp?' · '+fmtS(sp):''}</span>`:''}
+     ${queued?`<span class="gpill"><b class="num">${queued}</b> waiting</span>`:''}
+     ${bad?`<span class="gpill bad"><b class="num">${bad}</b> failed</span>`:''}
+     ${done===js.length?`<span class="gpill ok">complete</span>`:''}
+     ${pend?`<span class="gpill">renames to “${esc(pend)}” when the current track finishes</span>`:''}</small></span>
     </button>
     ${j0.spotify?`<button class="renamebtn" title="Rename this playlist folder — works while downloading"
       data-g="${esc(o.g)}" data-o="${esc(j0.outdir||'')}" data-f="${esc(pend||j0.folder||'')}"
       onclick="renameOpen(this)">${ic('edit')} Rename folder</button>`:''}
     <span class="pct num">${pct.toFixed(0)}%</span></div>
    <div class="gbar"><i style="width:${pct}%"></i></div>
-   <div class="gbody">${js.map(jobHTML).join('')}</div></div>`;
+   <div class="gbody">${js.map((j,i)=>jobHTML(j,i+1)).join('')}</div></div>`;
  }).join('');
 }
 let pollTimer=null;
