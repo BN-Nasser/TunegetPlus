@@ -17,6 +17,9 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+      - name: Install Capacitor dependencies
+        working-directory: mobile
+        run: npm ci && npx cap sync android
       - name: Make gradlew executable
         working-directory: mobile/android
         run: curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.2.1/gradle/wrapper/gradle-wrapper.jar && chmod +x gradlew
