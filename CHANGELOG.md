@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- Windows terminal parity: the ready-made Windows build now ships
+  `tg.exe` next to `tuneget.exe` (Linux: `tg` next to `tuneget`), both
+  built from the same entry point and version, so the full terminal —
+  smart picker, dashboard, `doctor`, downloads — works from PowerShell
+  and CMD exactly as on Linux. CI and the release workflow smoke-test
+  `tg --version` and `tg doctor` on Windows and Linux.
+
 ## 1.7.5 — 2026-12-25 (themes, tabbed Settings, update notifications)
 - Appearance: six premium themes (Graphite, Paper, Midnight, Forest,
   Plum, Sand) plus a custom accent color (swatches or any color) and

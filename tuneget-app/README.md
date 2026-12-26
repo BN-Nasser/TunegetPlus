@@ -26,7 +26,15 @@ Paste links, preview exactly what will be fetched (thumbnails included), pick qu
 Tuneget stays **small**: **nothing heavy is bundled** — not ffmpeg, not yt-dlp, not spotdl, not rich. Existing copies are reused; otherwise on first use Tuneget asks, then installs verified copies for your user (no admin) and keeps them up to date automatically in the background. spotdl is asked separately on first Spotify use. Without ffmpeg, downloads still work with a pre-merged format / original audio. Details: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md). Python 3.11+ is needed for every route except the ready-made executable.
 
 ### A. Windows or Linux program (no Python)
-Open the **Releases** page and download `tuneget.exe` (Windows) or `tuneget` (Linux), built by GitHub Actions.
+Open the **Releases** page and download `tuneget.exe` **and** `tg.exe` (Windows) or `tuneget` **and** `tg` (Linux), built by GitHub Actions. Keep the two files in the same folder: `tuneget.exe` is the app, `tg.exe` is the full terminal command — the same terminal as on Linux, with every feature (smart picker, dashboard, `doctor`, downloads). In PowerShell or CMD, from that folder:
+
+```powershell
+.\tg.exe <link>
+.\tg.exe doctor
+.\tg.exe
+```
+
+Add the folder to your PATH once and plain `tg <link>` works from anywhere in PowerShell/CMD, exactly like Linux.
 
 ### B. One command with pip
 ```
