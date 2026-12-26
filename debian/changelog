@@ -1,3 +1,18 @@
+tunegetplus (1.7.6) noble; urgency=medium
+
+  * In-app update for Tuneget itself (desktop + Android): checks GitHub
+    Releases on launch and on a configurable interval (daily default),
+    premium update card/modal with release notes, size, progress and
+    cancel, Later/Skip, desktop/mobile notification outside the app
+    whose tap opens the update screen, download inside the app, then
+    honest per-platform install (Snap refresh guidance, Windows
+    tuneget.exe + tg.exe replacement, Linux package, Android APK
+    installer). `tg update check|download|status`; doctor shows a
+    cached available update. Android home-screen widget (paste link,
+    search, queue status) opens the matching screen.
+
+ -- Mohamed Nasser <mohamed.bn.nasser2001@gmail.com>  Sat, 26 Dec 2026 06:00:00 +0200
+
 tunegetplus (1.7.5) noble; urgency=medium
 
   * Dense premium layout with no empty voids: content uses the full

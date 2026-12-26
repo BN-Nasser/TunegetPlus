@@ -14,6 +14,13 @@ audio (and Spotify links through the same engine family) on-device.
   YouTube search, library history, subtitles, SponsorBlock, Wi-Fi only,
   notifications, parallel downloads.
 - **Files:** saved to `Downloads/Tuneget`.
+- **In-app update:** checks GitHub Releases on launch and daily in the
+  background (Android may defer background checks); a notification
+  outside the app opens the update screen, the APK downloads inside
+  the app with progress/cancel, then Android's installer takes over
+  (allow install-apps once if Android asks). Settings → App update.
+- **Widget:** home-screen widget with Paste link, Search and queue
+  status; taps open the matching screen (`tuneget://paste|search|queue`).
 
 ## Build
 

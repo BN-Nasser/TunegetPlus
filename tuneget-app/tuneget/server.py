@@ -73,13 +73,22 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"app": APP_NAME, "version": __version__, "outdir": core.default_dir(),
                                     "ffmpeg": core.HAS_FFMPEG, "video_q": core.VIDEO_QUALITIES,
                                     "audio_fmt": core.AUDIO_FORMATS, "bitrates": core.AUDIO_BITRATES,
-                                    "deps": _deps_status()})
+                                    "deps": _deps_status(),
+                                    "app_update": update.status()})
         if self.path == "/api/deps":
             return self._send(200, _deps_status())
         if self.path == "/api/history":
             return self._send(200, {"items": MGR.store.history()})
-        if self.path == "/api/update/check":
-            return self._send(200, update.check())
+        if self.path.startswith("/api/update/check"):
+            q = urllib.parse.parse_qs(
+                urllib.parse.urlparse(self.path).query)
+            force = q.get("force", ["0"])[0] in ("1", "true")
+            r = update.check(force=force)
+            r["should_prompt"] = update.should_prompt(r)
+            r["settings"] = update.settings()
+            return self._send(200, r)
+        if self.path == "/api/update/status":
+            return self._send(200, update.status())
         if self.path in ("/icon.svg", "/favicon.ico"):
             f = os.path.join(WEB, "icon.svg")
             return self._send(200, open(f, "rb").read() if os.path.exists(f) else b"", "image/svg+xml")
@@ -178,7 +187,32 @@ class H(BaseHTTPRequestHandler):
             return S(200, MGR.add(d.get("urls") or [], d.get("mode", "video"), d.get("quality", "best"), d.get("afmt", "mp3"),
                                   str(d.get("bitrate", "192")), d.get("outdir") or None, **opts))
         if p == "/api/update/download":
-            return S(200, update.start_download(os.path.join(core.default_dir(), "updates")))
+            return S(200, update.start_download(
+                os.path.join(core.default_dir(), "updates")))
+        if p == "/api/update/cancel":
+            return S(200, update.cancel_download())
+        if p == "/api/update/install":
+            return S(200, update.install_action())
+        if p == "/api/update/settings":
+            try:
+                update.set_settings(
+                    auto_check=d.get("auto_check"),
+                    check_interval_hours=d.get("check_interval_hours"),
+                    notify=d.get("notify"))
+            except Exception as e:
+                return S(422, {"error": str(e)[:200]})
+            return S(200, update.status())
+        if p == "/api/update/remind":
+            act = d.get("action")
+            if act == "skip":
+                update.skip_version(d.get("version") or
+                                    (update.cached_result() or {})
+                                    .get("latest", ""))
+            elif act == "clear":
+                update.clear_skip()
+            else:
+                update.remind_later(int(d.get("hours") or 24))
+            return S(200, update.status())
         if p == "/api/update/open":
             f = update.STATE.get("file")
             if f and os.path.exists(f):

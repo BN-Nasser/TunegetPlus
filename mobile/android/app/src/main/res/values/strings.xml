@@ -4,4 +4,6 @@
     <string name="title_activity_main">Tuneget+</string>
     <string name="package_name">com.bnnasser.tuneget</string>
     <string name="custom_url_scheme">com.bnnasser.tuneget</string>
+    <string name="widget_description">Paste a link, search, and see your Tuneget queue</string>
+    <string name="widget_name">Tuneget quick download</string>
 </resources>

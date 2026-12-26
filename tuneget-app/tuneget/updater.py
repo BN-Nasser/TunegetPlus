@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 
-from . import APP_NAME, deps
+from . import APP_NAME, deps, update as app_update
 
 NAMES = {"ffmpeg": "ffmpeg", "yt_dlp": "yt-dlp",
          "spotdl": "spotdl", "rich": "rich"}
@@ -156,7 +156,62 @@ def open_settings_ui(start_update=False):
         return False
 
 
-def desktop_notify(title, body, start_update=False):
+def open_app_update_ui():
+    """Open Tuneget at Settings > Updates with the update card shown."""
+    import urllib.request
+    frag = app_update.deep_link_fragment()
+    for port in (8765,):
+        try:
+            with urllib.request.urlopen(
+                    "http://127.0.0.1:%d/api/config" % port,
+                    timeout=2) as r:
+                if r.status == 200:
+                    from .desktop import open_desktop_window
+                    if open_desktop_window(
+                            "http://127.0.0.1:%d/%s" % (port, frag)):
+                        return True
+        except Exception:
+            pass
+    cmd = ([sys.executable] if getattr(sys, "frozen", False)
+           else [sys.executable, "-m", "tuneget"])
+    cmd += ["ui", "--tab", "settings", "--settings-tab", "updates",
+            "--app-update"]
+    env = dict(os.environ)
+    parent = _package_parent()
+    if parent not in env.get("PYTHONPATH", ""):
+        env["PYTHONPATH"] = parent + os.pathsep + env.get("PYTHONPATH", "")
+    try:
+        subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        return True
+    except Exception:
+        return False
+
+
+def check_app_and_notify(force=False, notify=True):
+    """App update (not dependencies): check when due; desktop-notify
+    once per new version; clicking opens Settings > Updates.
+    Silent offline. Returns the check result."""
+    try:
+        r = app_update.check(force=force)
+    except Exception:
+        return {"available": False, "ok": False}
+    s = app_update.settings()
+    if notify and s["notify"] and app_update.should_prompt(r) and \
+            (force or s["notified_version"] != r.get("latest")):
+        app_update._save(app_notified_version=r.get("latest") or "")
+        size = r.get("size") or 0
+        size_txt = (" (%.1f MB)" % (size / 1e6)) if size else ""
+        r["notified"] = desktop_notify(
+            "%s update available" % APP_NAME,
+            "Tuneget %s is ready%s. Click to open the update screen "
+            "and update inside the app." % (r.get("latest"), size_txt),
+            target="app")
+    return r
+
+
+def desktop_notify(title, body, start_update=False, target="deps"):
     """Desktop notification; clicking it opens Settings > Dependencies.
 
     Linux: freedesktop Notifications over D-Bus (Gio, present in the
@@ -164,17 +219,22 @@ def desktop_notify(title, body, start_update=False):
     macOS: osascript (no click action). Windows: toast via PowerShell
     (no click action). Returns True if a notification was shown."""
     if sys.platform.startswith("linux"):
-        if _notify_dbus(title, body, start_update):
+        if _notify_dbus(title, body, start_update, target):
             return True
         exe = shutil.which("notify-send")
         if exe:
             try:
                 r = subprocess.run(
                     [exe, "-a", APP_NAME, "--wait",
-                     "--action=open=Open Settings", title, body],
+                     "--action=open=" + ("Open update" if target == "app"
+                                         else "Open Settings"),
+                     title, body],
                     capture_output=True, text=True, timeout=600)
                 if "open" in (r.stdout or ""):
-                    open_settings_ui(start_update)
+                    if target == "app":
+                        open_app_update_ui()
+                    else:
+                        open_settings_ui(start_update)
                 return True
             except Exception:
                 try:
@@ -214,7 +274,7 @@ def desktop_notify(title, body, start_update=False):
     return False
 
 
-def _notify_dbus(title, body, start_update):
+def _notify_dbus(title, body, start_update, target="deps"):
     try:
         import gi
         from gi.repository import Gio, GLib
@@ -231,7 +291,8 @@ def _notify_dbus(title, body, start_update):
             "Notify",
             GLib.Variant("(susssasa{sv}i)",
                          (APP_NAME, 0, "tuneget", title, body,
-                          ["open", "Open Settings"], {}, 0)),
+                          ["open", "Open update" if target == "app"
+                           else "Open Settings"], {}, 0)),
             Gio.DBusCallFlags.NONE, 5000, None)
         nid = result.unpack()[0]
     except Exception:
@@ -257,7 +318,10 @@ def _notify_dbus(title, body, start_update):
     except Exception:
         pass
     if clicked:
-        open_settings_ui(start_update)
+        if target == "app":
+            open_app_update_ui()
+        else:
+            open_settings_ui(start_update)
     return True
 
 
@@ -315,11 +379,11 @@ def _install_systemd_timer(hours):
     os.makedirs(unit_dir, exist_ok=True)
     cmd = " ".join('"%s"' % c if " " in c else c
                    for c in checker_command())
-    service = ("[Unit]\nDescription=Tuneget dependency update check\n\n"
+    service = ("[Unit]\nDescription=Tuneget update check (app + dependencies)\n\n"
                "[Service]\nType=oneshot\n"
                "Environment=PYTHONPATH=%s\nExecStart=%s\n"
                % (_package_parent(), cmd))
-    timer = ("[Unit]\nDescription=Check Tuneget dependencies "
+    timer = ("[Unit]\nDescription=Check Tuneget updates "
              "periodically\n\n[Timer]\nOnBootSec=5min\n"
              "OnUnitActiveSec=%dh\nPersistent=true\n\n"
              "[Install]\nWantedBy=timers.target\n" % hours)
@@ -424,6 +488,10 @@ def start_periodic(busy=None):
                     "installed"):
             install_background_checker()
         while True:
+            try:
+                check_app_and_notify()
+            except Exception:
+                pass  # offline / no release yet: stay silent
             try:
                 if deps.load_state().get("consent"):
                     check_and_notify(busy=busy)

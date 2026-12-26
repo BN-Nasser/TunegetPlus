@@ -5,7 +5,7 @@
                                   (playlist), Enter approves. -y skips it.
     tg <url> --audio mp3 -y       audio only, no questions · --video 1080
     tuneget                       premium dashboard (TTY) / help (pipe)
-    tg preview|search|library|queue|retry|paste|doctor|tui|get|ui …
+    tg preview|search|library|queue|retry|paste|doctor|update|tui|get|ui …
 
 The --json / --json-events engine contract is unchanged byte for byte;
 Rich rendering only ever touches human output, and NO_COLOR / non-TTY
@@ -16,7 +16,8 @@ from . import APP_NAME, __version__, core, deps, term
 
 COMMANDS = ["get", "audio", "playlist", "preview", "info", "search",
             "import", "history", "library", "queue", "retry", "paste",
-            "subs", "selftest", "health", "doctor", "deps", "media-refresh",
+            "subs", "selftest", "health", "doctor", "deps", "update",
+            "media-refresh",
             "ui", "tui"]
 
 
@@ -208,6 +209,16 @@ def build_parser():
     dp.add_argument("--force", action="store_true",
                     help="with check-notify: check now, ignore interval")
     add_common(dp)
+    up = sub.add_parser("update", help="update Tuneget itself from "
+                        "GitHub Releases (check / download)")
+    up.add_argument("action", nargs="?", default="check",
+                    choices=["check", "download", "status"])
+    up.add_argument("--force", action="store_true",
+                    help="check now, ignore the interval")
+    up.add_argument("--json", action="store_true", help="raw JSON")
+    up.add_argument("-o", "--out", default=None,
+                    help="download folder (default ~/Downloads/Tuneget/updates)")
+    add_common(up)
     mr = sub.add_parser("media-refresh", help="ask Jellyfin or Plex to rescan")
     mr.add_argument("kind", choices=["jellyfin", "plex"])
     u = sub.add_parser("ui", help="open the Tuneget desktop window")
@@ -218,6 +229,8 @@ def build_parser():
                    help="open this Settings tab (e.g. dependencies)")
     u.add_argument("--update-deps", action="store_true",
                    help="start the dependency update on open")
+    u.add_argument("--app-update", action="store_true",
+                   help="open the in-app update screen (Settings > Updates)")
     tu = sub.add_parser("tui", help="premium terminal dashboard (keyboard driven)")
     add_common(tu)
     return ap
@@ -589,6 +602,80 @@ def ensure_rich(a=None):
     return False  # term already imported without rich this process
 
 
+def cmd_update(a, lang="en"):
+    """tg update [check|download|status] -- Tuneget itself, not deps."""
+    from . import update as app_update
+    action = getattr(a, "action", "check") or "check"
+    if action == "status":
+        st = app_update.status()
+        if getattr(a, "json", False):
+            print(json.dumps(st, ensure_ascii=False, indent=1,
+                             default=str))
+            return 0
+        s = st["settings"]
+        print("Tuneget %s (%s)" % (__version__, st["platform"]))
+        print("  auto-check: %s · every %s h · notify: %s · last check: %s"
+              % ("on" if s["auto_check"] else "off",
+                 s["check_interval_hours"],
+                 "on" if s["notify"] else "off",
+                 time.strftime("%Y-%m-%d %H:%M",
+                               time.localtime(s["last_check"]))
+                 if s["last_check"] else "never"))
+        c = st["result"]
+        if c and c.get("available"):
+            print("  update available: %s -- `tg update download`"
+                  % c["latest"])
+        return 0
+    r = app_update.check(force=True)
+    if action == "check":
+        if getattr(a, "json", False):
+            print(json.dumps(r, ensure_ascii=False, indent=1,
+                             default=str))
+            return 0
+        if not r.get("ok"):
+            print("Could not check for updates (%s). You have Tuneget %s."
+                  % (r.get("error") or "offline", __version__))
+            return 1
+        if r.get("available"):
+            size = (" (%.1f MB)" % (r["size"] / 1e6)) if r.get("size") else ""
+            print("Tuneget %s is available%s -- you have %s."
+                  % (r["latest"], size, __version__))
+            if r.get("notes"):
+                print(r["notes"][:600])
+            if r.get("platform") == "snap":
+                print("Snap updates itself; right now: "
+                      "sudo snap refresh tuneget")
+            else:
+                print("Download it inside the app (Settings > Updates) "
+                      "or: tg update download")
+        elif r.get("newer_without_asset"):
+            print("Tuneget %s exists but has no download for this "
+                  "platform yet. See %s"
+                  % (r["latest"], r.get("release_url") or ""))
+        else:
+            print("Tuneget %s is up to date." % __version__)
+        return 0
+    # download
+    if not r.get("available"):
+        print("No newer version to download (you have %s)." % __version__)
+        return 0
+    if not r.get("assets"):
+        print("Snap updates itself; right now: sudo snap refresh tuneget")
+        return 0
+    dest = getattr(a, "out", None) or os.path.join(
+        core.default_dir(), "updates")
+    print("Downloading Tuneget %s to %s ..." % (r["latest"], dest))
+    try:
+        st = app_update.download_sync(dest, result=r)
+    except Exception as e:
+        err("Update download failed: %s" % e)
+        return 1
+    for f in st["files"]:
+        print("  " + f)
+    print(app_update.install_guidance()["body"])
+    return 0
+
+
 def cmd_deps(a, lang="en"):
     if getattr(a, "ffmpeg_path", None):
         r = deps.set_custom_ffmpeg(a.ffmpeg_path)
@@ -635,7 +722,11 @@ def cmd_deps(a, lang="en"):
         if action == "checker-remove":
             print(updater.remove_background_checker()["detail"])
             return 0
+        app_r = updater.check_app_and_notify(
+            force=getattr(a, "force", False))
         r = updater.check_and_notify(force=getattr(a, "force", False))
+        r["app_update"] = {k: app_r.get(k) for k in
+                           ("current", "latest", "available", "ok")}
         if getattr(a, "json", False):
             print(json.dumps(r, ensure_ascii=False, indent=1,
                              default=str))
@@ -1080,6 +1171,8 @@ def dispatch(a, lang="en"):
                 frag += "&settings=" + a.settings_tab
             if getattr(a, "update_deps", False):
                 frag += "&update=1"
+            if getattr(a, "app_update", False):
+                frag += "&appupdate=1"
         return serve(a.port, not a.no_open, use_window=not a.browser,
                      initial_hash=frag)
     if a.cmd == "tui":
@@ -1095,6 +1188,8 @@ def dispatch(a, lang="en"):
     apply_settings(a)
     if a.cmd == "deps":
         return cmd_deps(a, lang)
+    if a.cmd == "update":
+        return cmd_update(a, lang)
     if a.cmd == "selftest":
         from . import selftest
         print("Tuneget self test (real downloads of tiny public files)")
@@ -1119,6 +1214,18 @@ def dispatch(a, lang="en"):
         except Exception:
             pass
         term.print_renderable(term.doctor_table(d, folder, lang, core.SETTINGS))
+        try:
+            from . import update as app_update
+            c = app_update.cached_result()
+            if c and c.get("available"):
+                print("  Tuneget %s is available (you have %s) -- "
+                      "`tg update download` or Settings > Updates."
+                      % (c["latest"], __version__))
+            else:
+                print("  Tuneget %s -- `tg update check` for app updates."
+                      % __version__)
+        except Exception:
+            pass
         if not d["ffmpeg"]:
             err("ffmpeg is missing — downloads use the pre-merged/original "
                 "audio fallback (best quality/mp3 need ffmpeg).",

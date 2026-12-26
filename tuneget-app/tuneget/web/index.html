@@ -326,6 +326,29 @@ input[type=color]{width:44px;height:34px;padding:2px;cursor:pointer}
 .libgrid .row{flex-wrap:wrap}.libgrid select{max-width:100%}
 .setfill{flex:1 1 auto;align-items:stretch}
 .previewcard{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:12px}
+
+/* in-app update (premium, theme-aware) */
+.updhero{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.updicon{width:54px;height:54px;border-radius:16px;background:var(--acc-soft);
+ border:1px solid var(--acc);display:grid;place-items:center;color:var(--acc);flex:none}
+.updicon svg{width:28px;height:28px}
+.updhero h2{margin:0;font-size:19px;letter-spacing:-.2px}
+.verpill{display:inline-flex;gap:7px;align-items:center;background:var(--inset);
+ border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:13px;
+ font-weight:650;margin-top:8px;flex-wrap:wrap}
+.verpill .new{color:var(--acc)} .verpill .arr{color:var(--faint)}
+.updnotes{background:var(--inset);border:1px solid var(--line);border-radius:var(--r-sm);
+ padding:13px 15px;max-height:190px;overflow:auto;white-space:pre-wrap;
+ color:var(--mut);font-size:13.5px;line-height:1.65;margin:14px 0;overflow-wrap:anywhere}
+.updmeta{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.updmeta span{border:1px solid var(--line);background:var(--panel2);border-radius:99px;
+ padding:4px 11px;font-size:12.5px;color:var(--mut)}
+.updmeta b{color:var(--tx)}
+.updprog{margin:14px 0 4px}.updprog .bar{height:8px;margin:0 0 8px}
+.updprog .row{margin:0}
+.modal .box.updbox{width:min(620px,100%);padding:24px}
+.updbanner-app{border-color:var(--acc)}
+@media(max-width:640px){.modal .box.updbox{padding:18px}.updhero{gap:12px}}
 </style>
 </head>
 <body>
@@ -333,7 +356,7 @@ input[type=color]{width:44px;height:34px;padding:2px;cursor:pointer}
   <aside class="rail">
     <div class="brand"><img src="/icon.svg" alt=""><div><b>__APP__</b><small id="ver"></small></div></div>
     <nav id="nav" aria-label="Sections"></nav>
-    <button class="railstatus" id="rail-status" onclick="go('settings','dependencies')"></button>
+    <button class="railstatus" id="rail-status" onclick="railStatusGo()"></button>
     <div class="railbox queue"><h3>Queue</h3><div id="rail-q"></div><div id="rail-jobs"></div></div>
     <div class="railbox shortcuts"><h3>Shortcuts</h3>
       <p><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>4</kbd> switch tab<br>
@@ -425,16 +448,28 @@ function railStatus(){
  if(d.ffmpeg&&!d.ffmpeg.found)missing.push('ffmpeg');
  if(d.yt_dlp&&!d.yt_dlp.found)missing.push('yt-dlp');
  const up=depsUpdates(d);
- el.className='railstatus'+(missing.length||up.length?' warn':'');
+ el.className='railstatus'+(missing.length||up.length||((APPUP&&APPUP.result||{}).available&&APPUP.should_prompt)?' warn':'');
+ const au=(APPUP&&APPUP.result)||null;
+ const appUp=au&&au.available&&APPUP.should_prompt;
  el.innerHTML=`<span class="dot"></span><b>${missing.length?('Missing: '+missing.join(', '))
+   :appUp?('Tuneget '+au.latest+' available')
    :up.length?'Update ready':'Engine ready'}</b>`
-  +(up.length?`<span class="upd">${up.length} update${up.length>1?'s':''}</span>`:'');
+  +(appUp?`<span class="upd">app update</span>`
+   :up.length?`<span class="upd">${up.length} update${up.length>1?'s':''}</span>`:'');
  el.title=missing.length?'Open Settings > Dependencies to install'
    :up.length?('Update available: '+up.join(', ')):'ffmpeg and yt-dlp are ready';
  const bn=$('updbanner');if(bn)bn.outerHTML=updateBannerHTML();
 }
 function updateBannerHTML(){
  const up=depsUpdates(DEPS||cfg.deps||{});
+ const au=(APPUP&&APPUP.result)||null;
+ if(au&&au.available&&APPUP.should_prompt&&cur!='settings')
+  return `<div class="updatebanner updbanner-app" id="updbanner">${ic('up')}
+   <b>Tuneget ${esc(au.latest)} is available</b>
+   <span>You have ${esc(au.current)}${au.size?' · '+fmtB(au.size):''} — update inside the app.</span>
+   <span class="sp"></span>
+   <button class="btn small" onclick="updLater()">Later</button>
+   <button class="btn small primary" onclick="updOpen()">Update now</button></div>`;
  if(!up.length||cur=='settings')return '<div id="updbanner"></div>';
  return `<div class="updatebanner" id="updbanner"><b>Dependency update available</b>
   <span>${esc(up.join(', '))} — existing copies keep working until you update.</span>
@@ -626,13 +661,14 @@ function render(){
  if(cur=='settings')M.innerHTML=banner+settingsHTML();
  syncBr();
  if(cur=='library'){libLoad();subsLoad()}
- if(cur=='settings'){if(setTab=='health'){health();stPoll()}if(setTab=='dependencies')depsLoad()}
+ if(cur=='settings'){if(setTab=='health'){health();stPoll()}if(setTab=='dependencies')depsLoad();if(setTab=='updates')updStatusLoad()}
  if(cur=='download')pollNow();
 }
 
 
 /* ---------- settings tabs ---------- */
-const SETTABS=[['appearance','Appearance'],['dependencies','Dependencies'],
+const SETTABS=[['appearance','Appearance'],['updates','Updates'],
+ ['dependencies','Dependencies'],
  ['health','Health & self test'],['advanced','Advanced']];
 function settingsHTML(){
  const tabs=`<div class="settabs" role="tablist" aria-label="Settings sections">
@@ -671,6 +707,7 @@ function settingsHTML(){
     <span class="sp"></span><span class="hint" style="margin:0">Every surface follows the theme + accent above.</span></div>
    <div class="bar" style="margin:0"><i style="width:64%"></i></div></div>`;
  }
+ if(setTab=='updates')body=appUpdateHTML();
  if(setTab=='dependencies'){
   const d=DEPS||cfg.deps||{};
   const iv=d.check_interval_hours??24;
@@ -684,7 +721,7 @@ function settingsHTML(){
     <div class="row mt"><input id="depspath" style="flex:1;min-width:0" placeholder="…or path to an existing ffmpeg binary">
     <button class="btn" onclick="depsCustom()">Use this ffmpeg</button></div>
     <div class="msg" id="depsmsg"></div></div>
-  <div class="card"><b>Update checks & notifications</b>
+  <div class="card"><b>Dependency update checks & notifications</b>
    <div class="setrow"><div class="grow"><b>Update automatically</b>
      <small>New versions install in the background; a running download is never disturbed.</small></div>
     <label class="chk"><input type="checkbox" id="depsauto" ${d.auto_update?'checked':''}
@@ -744,7 +781,7 @@ function settingsHTML(){
     <div class="msg" id="msg2"></div></div></div>`;
  }
  return `<h1 class="page">Settings & health</h1>
-  <p class="sub">Appearance, dependencies and update notifications, engine health, and the fixes for when YouTube asks questions.</p>
+  <p class="sub">Appearance, app updates, dependencies, engine health, and the fixes for when YouTube asks questions.</p>
   ${tabs}${body}`;
 }
 async function depsSetting(patch){
@@ -1144,32 +1181,203 @@ async function depsUseExisting(){
 }
 async function depsLater(){await post('/api/deps/decline',{});closeModal()}
 
-/* ---------- update ---------- */
-let UP=null;
-async function updCheck(){
- try{UP=await get('/api/update/check');
-  if(UP.available){const b=$('updb');b.style.display='flex';b.innerHTML=ic('up')+'Update '+esc(UP.latest);b.onclick=updOpen}
+/* ---------- in-app update (Tuneget itself) ---------- */
+let UP=null,APPUP=null,updTimer=null;
+function railStatusGo(){
+ const au=(APPUP&&APPUP.result)||null;
+ if(au&&au.available&&APPUP.should_prompt)updOpen();
+ else go('settings','dependencies');
+}
+function updNotes(txt){
+ return esc(String(txt||'Bug fixes and improvements.')
+  .replace(/^#{1,6}\s*/gm,'').replace(/\*\*([^*]+)\*\*/g,'$1')
+  .replace(/`([^`]+)`/g,'$1').trim().slice(0,4000));
+}
+async function updStatusLoad(){
+ try{APPUP=await get('/api/update/status');
+  if(APPUP.result)UP=APPUP.result;
+  const box=$('appupdbox');if(box)box.innerHTML=appUpdateCardHTML();
+  railStatus();
  }catch(e){}
 }
-function closeModal(){$('modal').classList.remove('on')}
-function updOpen(){
- const m=$('modal');
- m.innerHTML=`<div class="box"><div class="row" style="margin:0"><b style="font-size:16px">Update available</b><span class="sp"></span>
-  <button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
-  <p style="margin:14px 0 4px"><b>Tuneget ${esc(UP.latest)}</b> <span style="color:var(--mut)">(you have ${esc(UP.current)})</span></p>
-  <p style="color:var(--mut);white-space:pre-wrap">${esc(UP.notes||'Bug fixes and improvements.')}</p>
-  <div id="updst"></div>
-  <div class="row mt"><button class="btn" onclick="closeModal()">Later</button><span class="sp"></span>
-  <button class="btn primary" id="updgo" onclick="updGo()">Download update</button></div></div>`;
- m.classList.add('on');m.onclick=e=>{if(e.target==m)closeModal()};
+async function updCheck(force){
+ try{UP=await get('/api/update/check'+(force?'?force=1':''));
+  APPUP={result:UP,settings:UP.settings,should_prompt:UP.should_prompt,
+   current:UP.current,platform:UP.platform,guidance:UP.guidance,
+   download:(APPUP||{}).download||{state:'idle'}};
+  const b=$('updb');
+  if(UP.available&&UP.should_prompt){b.style.display='flex';
+   b.innerHTML=ic('up')+'Update '+esc(UP.latest);b.onclick=updOpen}
+  else b.style.display='none';
+  railStatus();
+  const box=$('appupdbox');if(box)box.innerHTML=appUpdateCardHTML();
+  return UP;
+ }catch(e){return null}
 }
-async function updGo(){$('updgo').disabled=true;await post('/api/update/download',{});updPoll()}
+function appUpdateCardHTML(){
+ const st=APPUP||{},r=st.result||UP,s=st.settings||{};
+ const dl=st.download||{state:'idle'};
+ const iv=s.check_interval_hours??24;
+ let head='';
+ if(r&&r.available){
+  head=`<div class="updhero"><div class="updicon">${ic('up')}</div>
+   <div style="flex:1;min-width:min(260px,100%)">
+    <h2>Tuneget ${esc(r.latest)} is available</h2>
+    <span class="verpill"><span>v${esc(r.current)}</span><span class="arr">→</span>
+     <span class="new">v${esc(r.latest)}</span></span>
+    <div class="updmeta">${r.size?`<span>Download <b>${fmtB(r.size)}</b></span>`:''}
+     ${r.released?`<span>Released <b>${esc(r.released)}</b></span>`:''}
+     <span>Platform <b>${esc(r.platform||st.platform||'')}</b></span></div>
+   </div></div>
+   <div class="updnotes">${updNotes(r.notes)}</div>
+   <div id="updst">${updStateHTML(dl,r)}</div>
+   <div class="row mt" id="updactions">${updActionsHTML(dl,r)}</div>`;
+ }else{
+  head=`<div class="updhero"><div class="updicon">${ic('check')}</div>
+   <div style="flex:1;min-width:min(260px,100%)">
+    <h2>Tuneget is up to date</h2>
+    <span class="verpill"><span>Version</span><span class="new">v${esc(st.current||cfg.version||'')}</span></span>
+    <p class="hint" style="margin:10px 0 0">${r&&r.newer_without_asset
+      ?'A newer release exists but has no download for this platform yet.'
+      :'New versions appear here, with a desktop notification outside the app. Clicking the notification opens this screen.'}</p>
+   </div></div>
+   <div id="updst"></div>
+   <div class="row mt"><button class="btn primary" onclick="updCheckNow(this)">Check for updates now</button>
+   ${s.skipped_version?`<button class="btn" onclick="updRemind('clear')">Un-skip v${esc(s.skipped_version)}</button>`:''}</div>`;
+ }
+ const checker=(DEPS&&DEPS.checker)||(cfg.deps&&cfg.deps.checker)||{};
+ return head+`
+  <div class="setrow" style="margin-top:16px"><div class="grow"><b>Check automatically</b>
+    <small>On launch and periodically. Downloads nothing by itself.</small></div>
+   <label class="chk"><input type="checkbox" ${s.auto_check!==false?'checked':''}
+    onchange="updSetting({auto_check:this.checked})"> On</label></div>
+  <div class="setrow"><div class="grow"><b>Check interval</b>
+    <small>How often Tuneget asks GitHub Releases what is newest.</small></div>
+   <select onchange="updSetting({check_interval_hours:+this.value})">
+    ${[[1,'Every hour'],[6,'Every 6 hours'],[12,'Every 12 hours'],[24,'Daily (default)'],
+       [72,'Every 3 days'],[168,'Weekly'],[0,'Off']].map(([v,l])=>
+      `<option value="${v}" ${iv==v?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="setrow"><div class="grow"><b>Desktop notification</b>
+    <small>Outside the app, when a new version is ready. Clicking it opens this update screen.</small></div>
+   <label class="chk"><input type="checkbox" ${s.notify!==false?'checked':''}
+    onchange="updSetting({notify:this.checked})"> On</label></div>
+  <p class="hint">Last checked: ${s.last_check?new Date(s.last_check*1000).toLocaleString():'never'}
+   · ${esc(checker.detail||'Background checks run while Tuneget is open; outside Snap a system timer also checks when it is closed.')}
+   · Dependencies (ffmpeg, yt-dlp…) update separately in the Dependencies tab.</p>`;
+}
+function appUpdateHTML(){
+ return `<div class="card"><div id="appupdbox">${appUpdateCardHTML()}</div></div>
+  <div class="card"><b>How updating works here</b>
+   <p class="hint" style="margin:6px 0 0;line-height:1.8">
+   1. Tuneget checks GitHub Releases on launch and on the interval above.<br>
+   2. A notification outside the app tells you a version is ready; clicking it opens this screen.<br>
+   3. Press <b>Update now</b> — the download happens inside Tuneget, with progress and cancel.<br>
+   4. Press <b>Install / restart</b> and follow the short platform step shown (Snap refreshes itself; Windows replaces the two .exe files; Linux opens the package).</p></div>`;
+}
+function updStateHTML(dl,r){
+ dl=dl||{state:'idle'};r=r||UP||{};
+ const g=r.guidance||(APPUP&&APPUP.guidance)||{};
+ if(dl.state=='downloading'||dl.state=='cancelling')
+  return `<div class="updprog"><div class="bar"><i style="width:${dl.pct||0}%"></i></div>
+   <div class="row"><span class="hint" style="margin:0">Downloading Tuneget ${esc(dl.version||r.latest||'')}… <b>${dl.pct||0}%</b>
+   ${dl.bytes_total?' · '+fmtB(dl.bytes_done)+' / '+fmtB(dl.bytes_total):''}</span>
+   <span class="sp"></span><button class="btn small" onclick="updCancel()">Cancel</button></div></div>`;
+ if(dl.state=='done')
+  return `<div class="snapnote"><b>Downloaded.</b> ${esc(g.body||'')}
+   ${g.command?`<br><span class="mono">${esc(g.command)}</span>`:''}
+   <br><span class="hint" style="margin:0">${esc(dl.file||'')}</span></div>`;
+ if(dl.state=='error')return `<div class="msg">${esc(dl.error||'Download failed')} — your current version keeps working.</div>`;
+ if(dl.state=='cancelled')return `<p class="hint">Download cancelled. Nothing was changed.</p>`;
+ if((r.platform||'')=='snap')
+  return `<div class="snapnote"><b>${esc(g.title||'Snap updates itself')}</b><br>${esc(g.body||'')}
+   <br><span class="mono">${esc(g.command||'sudo snap refresh tuneget')}</span></div>`;
+ return '';
+}
+function updActionsHTML(dl,r){
+ dl=dl||{state:'idle'};r=r||UP||{};
+ const g=r.guidance||(APPUP&&APPUP.guidance)||{};
+ if(dl.state=='downloading'||dl.state=='cancelling')
+  return `<button class="btn" disabled>Downloading…</button>`;
+ if(dl.state=='done')
+  return `<button class="btn" onclick="closeModal()">Later</button><span class="sp"></span>
+   <button class="btn primary" onclick="updInstall()">${esc(g.action_label||'Install / restart')}</button>`;
+ if((r.platform||'')=='snap')
+  return `<button class="btn" onclick="updLater()">Remind me later</button>
+   <button class="btn" onclick="updSkip()">Skip this version</button><span class="sp"></span>
+   <button class="btn primary" onclick="updInstall()">${esc(g.action_label||'Copy refresh command')}</button>`;
+ return `<button class="btn" onclick="updLater()">Later</button>
+  <button class="btn" onclick="updSkip()">Skip this version</button><span class="sp"></span>
+  <button class="btn primary" id="updgo" onclick="updGo()">Update now${r.size?' · '+fmtB(r.size):''}</button>`;
+}
+function closeModal(){$('modal').classList.remove('on');clearTimeout(updTimer)}
+function updOpen(){
+ const r=UP||(APPUP&&APPUP.result);if(!r||!r.available){go('settings','updates');return}
+ const m=$('modal');
+ m.innerHTML=`<div class="box updbox" role="document">
+  <div class="row" style="margin:0"><b style="font-size:16px">Update available</b><span class="sp"></span>
+   <button class="iconbtn" onclick="closeModal()" aria-label="Close">${ic('x')}</button></div>
+  <div style="height:14px"></div>
+  <div class="updhero"><div class="updicon">${ic('up')}</div>
+   <div style="flex:1;min-width:min(240px,100%)"><h2>Tuneget ${esc(r.latest)}</h2>
+    <span class="verpill"><span>v${esc(r.current)}</span><span class="arr">→</span>
+     <span class="new">v${esc(r.latest)}</span></span>
+    <div class="updmeta">${r.size?`<span>Download <b>${fmtB(r.size)}</b></span>`:''}
+     ${r.released?`<span>Released <b>${esc(r.released)}</b></span>`:''}</div>
+   </div></div>
+  <div class="updnotes">${updNotes(r.notes)}</div>
+  <div id="updst">${updStateHTML((APPUP||{}).download,r)}</div>
+  <div class="row mt" id="updactions">${updActionsHTML((APPUP||{}).download,r)}</div></div>`;
+ m.classList.add('on');m.onclick=e=>{if(e.target==m)closeModal()};
+ updPoll();
+}
+async function updGo(){
+ await post('/api/update/download',{});
+ if(APPUP)APPUP.download={state:'downloading',pct:0,version:(UP||{}).latest};
+ updRefresh();updPoll();
+}
+async function updCancel(){await post('/api/update/cancel',{});updPoll()}
+async function updInstall(){
+ const r=await post('/api/update/install',{});
+ if(r.command&&navigator.clipboard){try{await navigator.clipboard.writeText(r.command)}catch(e){}}
+ toast(r.message||(r.ok?'Done':'Could not install'));
+ const el=$('updst');if(el&&r.message)el.innerHTML=`<div class="snapnote">${esc(r.message)}${r.command?`<br><span class="mono">${esc(r.command)}</span>`:''}</div>`;
+}
+async function updRemind(action){
+ APPUP=await post('/api/update/remind',{action,version:(UP||{}).latest});
+ closeModal();railStatus();
+ const bn=$('updbanner');if(bn)bn.outerHTML=updateBannerHTML();
+ const b=$('updb');if(b)b.style.display='none';
+ if(cur=='settings'&&setTab=='updates')render();
+}
+function updLater(){updRemind('later')}
+function updSkip(){updRemind('skip')}
+async function updSetting(patch){
+ APPUP=await post('/api/update/settings',patch);toast('Saved');
+ const box=$('appupdbox');if(box)box.innerHTML=appUpdateCardHTML();
+}
+async function updCheckNow(btn){
+ if(btn){btn.disabled=true;btn.textContent='Checking…'}
+ const r=await updCheck(true);
+ if(btn){btn.disabled=false;btn.textContent='Check for updates now'}
+ if(r&&r.available)updOpen();
+ else toast(r&&r.ok?'Tuneget is up to date':'Could not check — you may be offline');
+ if(cur=='settings'&&setTab=='updates')render();
+}
+function updRefresh(){
+ const dl=(APPUP||{}).download||{state:'idle'};
+ const el=$('updst');if(el)el.innerHTML=updStateHTML(dl,UP);
+ const ac=$('updactions');if(ac)ac.innerHTML=updActionsHTML(dl,UP);
+ const box=$('appupdbox');
+ if(box&&!$('modal').classList.contains('on'))box.innerHTML=appUpdateCardHTML();
+}
 async function updPoll(){
- const s=(await get('/api/state')).update||{},el=$('updst');if(!el)return;
- if(s.state=='downloading'){el.innerHTML=`<div class="bar"><i style="width:${s.pct}%"></i></div><p class="hint">Downloading ${s.pct}%</p>`;setTimeout(updPoll,700)}
- else if(s.state=='done'){el.innerHTML=`<p class="hint">Saved to ${esc(s.file)}. Close Tuneget, then run the new file.</p>`;
-   $('updgo').textContent='Show file';$('updgo').disabled=false;$('updgo').onclick=()=>post('/api/update/open',{})}
- else if(s.state=='error'){el.innerHTML=`<div class="msg">${esc(s.error)}</div>`;$('updgo').disabled=false}
+ clearTimeout(updTimer);
+ try{const s=(await get('/api/state')).update||{};
+  if(APPUP)APPUP.download=s;
+  updRefresh();
+  if(['downloading','cancelling'].includes(s.state))
+   updTimer=setTimeout(updPoll,600);
+ }catch(e){}
 }
 
 /* ---------- boot ---------- */
@@ -1182,10 +1390,14 @@ async function updPoll(){
  if(h.get('tab'))cur=h.get('tab');
  if(h.get('settings')){setTab=h.get('settings');
    localStorage.setItem('tg_settab',setTab)}
- cfg=await get('/api/config');DEPS=cfg.deps||null;
+ cfg=await get('/api/config');DEPS=cfg.deps||null;APPUP=cfg.app_update||null;if(APPUP&&APPUP.result)UP=APPUP.result;
  $('ver').textContent='v'+cfg.version;railStatus();railQueue([]);
  $('ffmpeg-note').textContent=cfg.ffmpeg?'':'ffmpeg not found — see Settings';
- render();pollLoop();setTimeout(updCheck,1500);setTimeout(depsFirstRun,600);
+ render();pollLoop();setTimeout(depsFirstRun,600);
+ setTimeout(async()=>{const r=await updCheck(h.get('appupdate')=='1');
+  if(r&&r.available&&r.should_prompt&&(h.get('appupdate')=='1'
+     ||!sessionStorage.getItem('tg_upd_prompted'))){
+   sessionStorage.setItem('tg_upd_prompted','1');updOpen();}},900);
  if(h.get('update')=='1'&&cur=='settings')
    setTimeout(()=>{if(depsUpdates(DEPS).length)depsInstall()},900);
  setInterval(async()=>{try{DEPS=await get('/api/deps');cfg.deps=DEPS;

@@ -78,6 +78,24 @@ nav button.on{color:var(--acc)}
 .plitem{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .plitem img{width:64px;height:36px;border-radius:7px;object-fit:cover;background:var(--panel2)}
 .plitem input{width:20px;height:20px;accent-color:var(--acc)}
+
+/* in-app update sheet */
+.updwrap{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;align-items:flex-end}
+.updwrap.on{display:flex}
+.updsheet{background:var(--panel);border-top:1px solid var(--line);border-radius:22px 22px 0 0;
+ padding:20px 18px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:640px;margin:auto;
+ max-height:88vh;overflow:auto;animation:fade .18s ease}
+.updicon{width:52px;height:52px;border-radius:16px;background:var(--panel2);
+ border:1px solid var(--acc);display:grid;place-items:center;color:var(--acc);
+ font-size:26px;font-weight:800;flex:none}
+.verpill{display:inline-flex;gap:7px;align-items:center;background:var(--panel2);
+ border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:700;margin-top:8px}
+.verpill .new{color:var(--acc)}
+.updnotes{background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+ padding:12px 14px;max-height:180px;overflow:auto;white-space:pre-wrap;color:var(--mut);
+ font-size:13.5px;line-height:1.65;margin:14px 0;overflow-wrap:anywhere}
+.updbtns{display:flex;gap:10px;margin-top:14px}.updbtns .btn{flex:1}
+.updbtns .btn.main{flex:1.6}
 </style>
 </head>
 <body>
@@ -191,7 +209,24 @@ nav button.on{color:var(--acc)}
     <div style="height:12px"></div>
     <button class="btn ghost" id="updateEngineBtn" data-i="updateEngine">Check engine updates</button>
     <div style="height:10px"></div>
-    <div class="meta">Tuneget+ Mobile 1.0.0 · <span data-i="sameEngine">Same engine as desktop</span></div>
+    <div class="meta"><span id="appVerLine">Tuneget+ Mobile 1.7.6</span> · <span data-i="sameEngine">Same engine as desktop</span></div>
+  </div>
+
+  <div class="card" id="appUpdateCard">
+    <h2 data-i="appUpdate">App update</h2>
+    <div class="meta" id="appUpdStatus">—</div>
+    <div style="height:12px"></div>
+    <button class="btn" id="appUpdBtn" data-i="checkUpdate">Check for updates now</button>
+    <div class="setrow"><div class="grow"><div class="name" data-i="autoCheck">Check automatically</div>
+      <div class="desc" data-i="autoCheckDesc">On launch and in the background (Android may defer background checks)</div></div>
+      <button class="switch on" data-set="appAutoCheck"><i></i></button></div>
+    <div class="setrow"><div class="grow"><div class="name" data-i="updNotify">Update notification</div>
+      <div class="desc" data-i="updNotifyDesc">Outside the app; tapping it opens the update screen</div></div>
+      <button class="switch on" data-set="appNotify"><i></i></button></div>
+    <div class="setrow"><div class="grow"><div class="name" data-i="updInterval">Check interval</div>
+      <div class="desc" id="appUpdLast">—</div></div>
+      <div class="chips" id="updIntervalChips"></div></div>
+    <div class="meta" data-i="widgetHint">Home-screen widget: long-press your home screen, add the Tuneget widget for paste link, search and queue status.</div>
   </div>
 </section>
 </main>
@@ -202,22 +237,23 @@ nav button.on{color:var(--acc)}
   <button data-tab="library"><span class="ic">▦</span><span data-i="navLib">Library</span></button>
   <button data-tab="settings"><span class="ic">⚙</span><span data-i="navSet">Settings</span></button>
 </nav>
+<div class="updwrap" id="updWrap"><div class="updsheet" id="updSheet"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const Native = window.Capacitor?.Plugins?.Tuneget || null;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('tgm-'+k))??d}catch(e){return d}},set(k,v){localStorage.setItem('tgm-'+k,JSON.stringify(v))}};
-const S=Object.assign({theme:'graphite',accent:'#e8a33d',lang:'en',mode:'video',quality:'best',fmt:'mp3',br:'192',parallel:2,wifiOnly:false,notify:true,subs:false,sponsor:false,folder:'Downloads/Tuneget'},store.get('settings',{}));
+const S=Object.assign({theme:'graphite',accent:'#e8a33d',lang:'en',mode:'video',quality:'best',fmt:'mp3',br:'192',parallel:2,wifiOnly:false,notify:true,subs:false,sponsor:false,folder:'Downloads/Tuneget',appAutoCheck:true,appNotify:true,appInterval:24,appSkipped:'',appRemindAfter:0,appLastCheck:0,appNotified:''},store.get('settings',{}));
 let library=store.get('library',[]), jobs=[], previewData=null;
 const I18N={
-en:{tagline:'Video, playlists & audio — premium',dlTitle:'Download',linkLabel:'YouTube / Spotify link, or share to Tuneget+',paste:'Paste',video:'Video',audio:'Audio',quality:'Quality',format:'Format · bitrate',preview:'Preview',download:'Download',queue:'Queue',queueEmpty:'Nothing downloading yet.<br>Paste a link above to start.',searchTitle:'Search YouTube',search:'Search',library:'Library',libEmpty:'Downloads you finish will live here.',appearance:'Appearance',theme:'Theme',accent:'Accent color',language:'Language',downloads:'Downloads',folder:'Save folder',change:'Change',wifi:'Wi-Fi only',wifiDesc:'Wait for Wi-Fi before downloading',notify:'Notifications',notifyDesc:'Progress and finished alerts',parallel:'Parallel downloads',parallelDesc:'How many at once',subs:'Subtitles',subsDesc:'Embed when available (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'Skip sponsor segments',engine:'Engine',updateEngine:'Check engine updates',sameEngine:'Same engine as desktop',navDl:'Download',navSearch:'Search',navLib:'Library',navSet:'Settings'},
-ar:{tagline:'فيديو وقوائم وصوت — premium',dlTitle:'التنزيل',linkLabel:'لينك يوتيوب / سبوتيفاي، أو شارك لـ Tuneget+',paste:'لصق',video:'فيديو',audio:'صوت',quality:'الجودة',format:'الصيغة · الجودة',preview:'معاينة',download:'نزّل',queue:'القائمة',queueEmpty:'مفيش تنزيل شغال.<br>الصق لينك فوق وابدأ.',searchTitle:'بحث يوتيوب',search:'ابحث',library:'المكتبة',libEmpty:'اللي تنزّله هيظهر هنا.',appearance:'المظهر',theme:'السمة',accent:'لون التمييز',language:'اللغة',downloads:'التنزيلات',folder:'مجلد الحفظ',change:'غيّر',wifi:'Wi-Fi بس',wifiDesc:'استنى الـWi-Fi قبل التنزيل',notify:'الإشعارات',notifyDesc:'تنبيه بالتقدم والانتهاء',parallel:'تنزيلات متوازية',parallelDesc:'كام واحد في نفس الوقت',subs:'الترجمة',subsDesc:'ضمّنها لو متاحة (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'تخطّي مقاطع الرعاية',engine:'المحرك',updateEngine:'فحص تحديثات المحرك',sameEngine:'نفس محرك نسخة الكمبيوتر',navDl:'تنزيل',navSearch:'بحث',navLib:'مكتبة',navSet:'إعدادات'}};
+en:{tagline:'Video, playlists & audio — premium',dlTitle:'Download',linkLabel:'YouTube / Spotify link, or share to Tuneget+',paste:'Paste',video:'Video',audio:'Audio',quality:'Quality',format:'Format · bitrate',preview:'Preview',download:'Download',queue:'Queue',queueEmpty:'Nothing downloading yet.<br>Paste a link above to start.',searchTitle:'Search YouTube',search:'Search',library:'Library',libEmpty:'Downloads you finish will live here.',appearance:'Appearance',theme:'Theme',accent:'Accent color',language:'Language',downloads:'Downloads',folder:'Save folder',change:'Change',wifi:'Wi-Fi only',wifiDesc:'Wait for Wi-Fi before downloading',notify:'Notifications',notifyDesc:'Progress and finished alerts',parallel:'Parallel downloads',parallelDesc:'How many at once',subs:'Subtitles',subsDesc:'Embed when available (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'Skip sponsor segments',engine:'Engine',updateEngine:'Check engine updates',sameEngine:'Same engine as desktop',navDl:'Download',navSearch:'Search',navLib:'Library',navSet:'Settings',appUpdate:'App update',checkUpdate:'Check for updates now',autoCheck:'Check automatically',autoCheckDesc:'On launch and in the background (Android may defer background checks)',updNotify:'Update notification',updNotifyDesc:'Outside the app; tapping it opens the update screen',updInterval:'Check interval',widgetHint:'Home-screen widget: long-press your home screen, add the Tuneget widget for paste link, search and queue status.'},
+ar:{tagline:'فيديو وقوائم وصوت — premium',dlTitle:'التنزيل',linkLabel:'لينك يوتيوب / سبوتيفاي، أو شارك لـ Tuneget+',paste:'لصق',video:'فيديو',audio:'صوت',quality:'الجودة',format:'الصيغة · الجودة',preview:'معاينة',download:'نزّل',queue:'القائمة',queueEmpty:'مفيش تنزيل شغال.<br>الصق لينك فوق وابدأ.',searchTitle:'بحث يوتيوب',search:'ابحث',library:'المكتبة',libEmpty:'اللي تنزّله هيظهر هنا.',appearance:'المظهر',theme:'السمة',accent:'لون التمييز',language:'اللغة',downloads:'التنزيلات',folder:'مجلد الحفظ',change:'غيّر',wifi:'Wi-Fi بس',wifiDesc:'استنى الـWi-Fi قبل التنزيل',notify:'الإشعارات',notifyDesc:'تنبيه بالتقدم والانتهاء',parallel:'تنزيلات متوازية',parallelDesc:'كام واحد في نفس الوقت',subs:'الترجمة',subsDesc:'ضمّنها لو متاحة (en, ar)',sponsor:'SponsorBlock',sponsorDesc:'تخطّي مقاطع الرعاية',engine:'المحرك',updateEngine:'فحص تحديثات المحرك',sameEngine:'نفس محرك نسخة الكمبيوتر',navDl:'تنزيل',navSearch:'بحث',navLib:'مكتبة',navSet:'إعدادات',appUpdate:'تحديث التطبيق',checkUpdate:'افحص التحديثات دلوقتي',autoCheck:'فحص تلقائي',autoCheckDesc:'عند الفتح وفي الخلفية (أندرويد ممكن يأجل فحص الخلفية)',updNotify:'إشعار التحديث',updNotifyDesc:'بره التطبيق؛ دوس عليه يفتح شاشة التحديث',updInterval:'كل قد إيه يفحص',widgetHint:'ودجت الشاشة الرئيسية: دوس مطول على الشاشة وضيف ودجت Tuneget للصق لينك والبحث وحالة القائمة.'}};
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
 function save(){store.set('settings',S)}
 function applyLang(){const d=I18N[S.lang];$$('[data-i]').forEach(e=>{if(d[e.dataset.i])e.innerHTML=d[e.dataset.i]});
  document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
- $$('#langSeg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===S.lang))}
+ $$('#langSeg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===S.lang));if(typeof renderAppUpdateCard==='function')renderAppUpdateCard()}
 function chips(el,vals,cur,fn){el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.className='chip'+(String(v[0])===String(cur)?' on':'');b.textContent=v[1];b.onclick=()=>{fn(v[0]);renderChips()};el.appendChild(b)})}
 function renderChips(){
  chips($('#qualityChips'),[['best','Best'],['2160','4K'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['360','360p']],S.quality,v=>{S.quality=v;save()});
@@ -229,10 +265,11 @@ function renderChips(){
 const THEMES=[['graphite','#1a1c20','Graphite'],['paper','#fffdf8','Paper'],['midnight','#141b2e','Midnight'],['forest','#17201a','Forest'],['plum','#201826','Plum'],['sand','#fbf6ec','Sand']];
 function applyTheme(){document.documentElement.dataset.theme=S.theme;document.documentElement.style.setProperty('--acc',S.accent);
  $('#themeSwatches').innerHTML='';THEMES.forEach(([id,bg,name])=>{const b=document.createElement('button');b.className='sw'+(S.theme===id?' on':'');b.style.background=bg;b.innerHTML=`<span>${name}</span>`;b.onclick=()=>{S.theme=id;save();applyTheme()};$('#themeSwatches').appendChild(b)})}
-$$('#bottomNav button').forEach(b=>b.onclick=()=>{$$('#bottomNav button').forEach(x=>x.classList.toggle('on',x===b));$$('section.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+b.dataset.tab));window.scrollTo(0,0)});
+function goTab(name){$$('#bottomNav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===name));$$('section.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+name));window.scrollTo(0,0)}
+$$('#bottomNav button').forEach(b=>b.onclick=()=>goTab(b.dataset.tab));
 $$('#modeSeg button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();$$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));$('#audioOpts').style.display=S.mode==='audio'?'block':'none';$('#qualityChips').style.display=S.mode==='audio'?'none':'flex';$('#qLabel').style.display=S.mode==='audio'?'none':'block'});
 $$('#langSeg button').forEach(b=>b.onclick=()=>{S.lang=b.dataset.lang;save();applyLang()});
-$$('.switch').forEach(sw=>{sw.classList.toggle('on',!!S[sw.dataset.set]);sw.onclick=()=>{S[sw.dataset.set]=!S[sw.dataset.set];sw.classList.toggle('on',S[sw.dataset.set]);save()}});
+$$('.switch').forEach(sw=>{sw.classList.toggle('on',!!S[sw.dataset.set]);sw.onclick=()=>{S[sw.dataset.set]=!S[sw.dataset.set];sw.classList.toggle('on',S[sw.dataset.set]);save();syncNativeUpdateSettings();if(sw.dataset.set==='appNotify'&&S.appNotify&&Native?.requestNotificationPermission)Native.requestNotificationPermission()}});
 $('#folderDesc').textContent=S.folder;
 $('#folderBtn').onclick=async()=>{if(Native?.pickFolder){const r=await Native.pickFolder();if(r.path){S.folder=r.path;$('#folderDesc').textContent=r.path;save()}}else toast(S.lang==='ar'?'اختيار المجلد من التطبيق نفسه':'Folder picker runs in the app')};
 $('#pasteBtn').onclick=async()=>{try{$('#url').value=await navigator.clipboard.readText()}catch(e){toast('Clipboard unavailable')}};
@@ -266,7 +303,7 @@ function startJob(url,pv){
    .catch(e=>{job.state='error';job.error=e.message||'Failed';renderQueue()})}
  else{job.state='error';job.error=S.lang==='ar'?'التنزيل بيشتغل جوه التطبيق':'Downloads run inside the app';renderQueue()}}
 if(Native?.addListener)Native.addListener('progress',e=>{const j=jobs.find(x=>x.id===e.id);if(j){j.pct=e.pct;j.speed=e.speed||'';j.eta=e.eta||'';j.state='downloading';if(e.title)j.title=e.title;renderQueue()}});
-function renderQueue(){$('#queueCount').textContent=jobs.length;const q=$('#queue');
+function renderQueue(){$('#queueCount').textContent=jobs.length;syncWidgetStatus();const q=$('#queue');
  if(!jobs.length){q.innerHTML=`<div class="empty"><span class="big">↓</span>${I18N[S.lang].queueEmpty}</div>`;return}
  q.innerHTML='';jobs.forEach(j=>{const d=document.createElement('div');d.className='job';
   d.innerHTML=`<img src="${j.thumb||''}" alt=""><div style="flex:1;min-width:0"><div class="t">${j.title}</div>
@@ -288,10 +325,190 @@ $('#searchBtn').onclick=async()=>{const q=$('#searchQ').value.trim();if(!q)retur
    const b=document.createElement('button');b.className='btn small';b.textContent='↓';b.onclick=()=>{$('#url').value=it.url;$$('#bottomNav button')[0].click();$('#previewBtn').click()};d.appendChild(b);$('#searchResults').appendChild(d)})}
  catch(e){$('#searchResults').innerHTML=`<div class="empty">${S.lang==='ar'?'البحث بيشتغل جوه التطبيق':'Search runs inside the app'}</div>`}};
 $('#updateEngineBtn').onclick=async()=>{try{const r=await callNative('updateEngine',{});toast(r.message||'Engine updated')}catch(e){toast(S.lang==='ar'?'تحديث المحرك جوه التطبيق':'Engine updates run in the app')}};
+
+/* ---------- in-app update (Tuneget itself) + widget routes ---------- */
+const APP_VERSION='1.7.6';
+let appVersion=APP_VERSION, UPD=null, updDl={state:'idle',pct:0,path:''};
+const escHtml=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function verFromTag(t){const m=String(t||'').match(/(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/);
+ return m?`${m[1]}.${m[2]}.${m[3]||0}${m[4]?'-'+m[4]:''}`:''}
+function cmpVer(a,b){const pa=verFromTag(a).split('-'),pb=verFromTag(b).split('-');
+ const na=pa[0].split('.').map(Number),nb=pb[0].split('.').map(Number);
+ for(let i=0;i<3;i++){if(na[i]!==nb[i])return na[i]-nb[i]}
+ if(!pa[1]&&!pb[1])return 0;if(!pa[1])return 1;if(!pb[1])return -1;
+ return pa[1]<pb[1]?-1:pa[1]>pb[1]?1:0}
+function fmtMB(b){return b?(b/1e6).toFixed(1)+' MB':''}
+function updShouldPrompt(){return UPD&&UPD.available
+ && cmpVer(S.appSkipped||'0.0.0',UPD.latest)<0 && Date.now()>=(S.appRemindAfter||0)}
+function syncNativeUpdateSettings(){
+ if(Native?.setUpdateSettings)Native.setUpdateSettings({
+  autoCheck:S.appAutoCheck,intervalHours:S.appInterval,
+  notify:S.appNotify,skippedVersion:S.appSkipped||''}).catch(()=>{})}
+let _widgetTxt='';
+function syncWidgetStatus(){
+ if(!Native?.setWidgetStatus)return;
+ const act=jobs.find(j=>j.state==='downloading');
+ const txt=UPD&&UPD.available?`Tuneget ${UPD.latest} update available`
+  :act?`Downloading… ${Math.round(act.pct||0)}%`
+  :jobs.length?`${jobs.filter(j=>j.state==='done').length}/${jobs.length} done in queue`
+  :'Paste a link to start downloading';
+ if(txt!==_widgetTxt){_widgetTxt=txt;Native.setWidgetStatus({text:txt}).catch(()=>{})}}
+function renderAppUpdateCard(){
+ const el=$('#appUpdStatus');if(!el)return;
+ const ar=S.lang==='ar';
+ el.innerHTML=UPD&&UPD.available
+  ?`<b style="color:var(--acc)">${ar?'في تحديث':'Update available'}: Tuneget ${escHtml(UPD.latest)}</b>
+    · ${ar?'عندك':'you have'} ${escHtml(appVersion)}${UPD.size?' · '+fmtMB(UPD.size):''}`
+  :`${ar?'الإصدار الحالي':'Current version'} <b>${escHtml(appVersion)}</b> · ${ar?'مفيش تحديث جديد':'no newer version found'}`;
+ $('#appUpdBtn').textContent=UPD&&UPD.available
+  ?(ar?'حدّث دلوقتي':'Update now'):I18N[S.lang].checkUpdate;
+ $('#appUpdLast').textContent=(ar?'آخر فحص: ':'Last checked: ')
+  +(S.appLastCheck?new Date(S.appLastCheck).toLocaleString():(ar?'لسه':'never'));
+ chips($('#updIntervalChips'),[[6,'6h'],[12,'12h'],[24,ar?'يومي':'Daily'],[168,ar?'أسبوعي':'Weekly'],[0,ar?'مقفول':'Off']],
+  S.appInterval,v=>{S.appInterval=v;save();syncNativeUpdateSettings();renderAppUpdateCard()});
+}
+async function checkAppUpdate(force,show){
+ const demo=new URLSearchParams(location.search).has('updateDemo');
+ if(!force&&!S.appAutoCheck){renderAppUpdateCard();return null}
+ if(!force&&!demo&&S.appLastCheck&&S.appInterval>0
+    &&Date.now()-S.appLastCheck<S.appInterval*3600e3){renderAppUpdateCard();return UPD}
+ try{
+  let rel;
+  if(demo){rel={tag_name:'v1.8.0',body:'## Tuneget 1.8.0\n- Faster playlist downloads\n- Premium update screen\n- Home-screen widget improvements',
+   published_at:'2026-12-26T00:00:00Z',html_url:'https://github.com/BN-Nasser/TunegetPlus/releases',
+   assets:[{name:'tuneget-1.8.0.apk',size:117000000,browser_download_url:'https://github.com/BN-Nasser/TunegetPlus/releases'}]}}
+  else{const r=await fetch('https://api.github.com/repos/BN-Nasser/TunegetPlus/releases/latest',
+    {headers:{Accept:'application/vnd.github+json'}});
+   if(!r.ok)throw new Error('HTTP '+r.status);rel=await r.json()}
+  const latest=verFromTag(rel.tag_name);
+  const apk=(rel.assets||[]).find(a=>/\.apk$/i.test(a.name||''));
+  UPD={latest,current:appVersion,notes:(rel.body||'').trim(),
+   released:(rel.published_at||'').slice(0,10),
+   releaseUrl:rel.html_url||'',asset:apk||null,
+   size:apk?apk.size:0,available:cmpVer(latest,appVersion)>0&&!!apk,
+   newerNoApk:cmpVer(latest,appVersion)>0&&!apk};
+  S.appLastCheck=Date.now();save();
+ }catch(e){/* offline: silent, cached card stays */}
+ renderAppUpdateCard();syncWidgetStatus();
+ if(UPD&&UPD.available&&updShouldPrompt()){
+  if(S.appNotify&&S.appNotified!==UPD.latest){
+   S.appNotified=UPD.latest;save();
+   if(Native?.notifyUpdate)Native.notifyUpdate({version:UPD.latest}).catch(()=>{})}
+  if(show)openUpdateSheet();
+ }
+ return UPD;
+}
+function updSheetHTML(){
+ const ar=S.lang==='ar',r=UPD||{};
+ const notes=escHtml((r.notes||(ar?'إصلاحات وتحسينات.':'Bug fixes and improvements.'))
+  .replace(/^#{1,6}\s*/gm,'').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/`([^`]+)`/g,'$1'));
+ let state='',actions='';
+ if(updDl.state==='downloading'){
+  state=`<div class="bar"><i style="width:${updDl.pct||0}%"></i></div>
+   <div class="meta"><b style="color:var(--acc)">${updDl.pct||0}%</b> ${ar?'بينزّل التحديث جوه التطبيق…':'Downloading the update inside Tuneget…'}</div>`;
+  actions=`<button class="btn ghost" onclick="updCancelDl()">${ar?'إلغاء':'Cancel'}</button>`;
+ }else if(updDl.state==='done'){
+  state=`<div class="meta">${ar?'التنزيل خلص. دوس تثبيت وأندرويد هيفتح شاشة التثبيت. لو طلب سماح تثبيت التطبيقات، وافق مرة واحدة وارجع دوس تثبيت تاني.':'Downloaded. Tap Install and Android opens its install screen. If it asks to allow installing apps, allow it once, come back, and tap Install again.'}</div>`;
+  actions=`<button class="btn ghost" onclick="closeUpdateSheet()">${ar?'بعدين':'Later'}</button>
+   <button class="btn main" onclick="updInstall()">${ar?'تثبيت التحديث':'Install update'}</button>`;
+ }else if(updDl.state==='error'){
+  state=`<div class="meta" style="color:#e0655a">${escHtml(updDl.error||'')} — ${ar?'إصدارك الحالي شغال عادي.':'your current version keeps working.'}</div>`;
+  actions=`<button class="btn ghost" onclick="closeUpdateSheet()">${ar?'بعدين':'Later'}</button>
+   <button class="btn main" onclick="updDownload()">${ar?'حاول تاني':'Try again'}</button>`;
+ }else{
+  actions=`<button class="btn ghost" onclick="updLater()">${ar?'بعدين':'Later'}</button>
+   <button class="btn ghost" onclick="updSkip()">${ar?'تخطّي الإصدار':'Skip'}</button>
+   <button class="btn main" onclick="updDownload()">${ar?'حدّث دلوقتي':'Update now'}${r.size?' · '+fmtMB(r.size):''}</button>`;
+ }
+ return `<div style="display:flex;gap:14px;align-items:flex-start">
+   <div class="updicon">↑</div>
+   <div style="flex:1;min-width:0">
+    <div style="font-size:19px;font-weight:800">Tuneget ${escHtml(r.latest||'')}</div>
+    <span class="verpill"><span>v${escHtml(appVersion)}</span><span>→</span>
+     <span class="new">v${escHtml(r.latest||'')}</span></span>
+    <div class="meta" style="margin-top:8px">${r.size?fmtMB(r.size)+' · ':''}${escHtml(r.released||'')}</div>
+   </div>
+   <button class="iconbtn" onclick="closeUpdateSheet()" aria-label="Close">✕</button></div>
+  <div class="updnotes">${notes}</div>${state}
+  <div class="updbtns">${actions}</div>`;
+}
+function openUpdateSheet(){
+ if(!UPD||!UPD.available){goTab('settings');return}
+ $('#updSheet').innerHTML=updSheetHTML();
+ $('#updWrap').classList.add('on');
+}
+function closeUpdateSheet(){$('#updWrap').classList.remove('on')}
+function updLater(){S.appRemindAfter=Date.now()+24*3600e3;save();closeUpdateSheet()}
+function updSkip(){if(UPD){S.appSkipped=UPD.latest;save();syncNativeUpdateSettings()}closeUpdateSheet();renderAppUpdateCard()}
+async function updDownload(){
+ const ar=S.lang==='ar';
+ if(window.Capacitor?.getPlatform?.()==='ios'){
+  // iOS cannot sideload: check + link only.
+  if(UPD?.releaseUrl)window.open(UPD.releaseUrl,'_blank');return}
+ if(!Native?.downloadUpdate||!UPD?.asset){
+  toast(ar?'التنزيل بيشتغل جوه التطبيق':'Update download runs inside the app');
+  if(UPD?.asset?.browser_download_url)window.open(UPD.asset.browser_download_url,'_blank');
+  return}
+ updDl={state:'downloading',pct:0,path:''};
+ $('#updSheet').innerHTML=updSheetHTML();
+ try{
+  const r=await Native.downloadUpdate({url:UPD.asset.browser_download_url,
+   name:UPD.asset.name});
+  updDl={state:'done',pct:100,path:r.path};
+ }catch(e){
+  updDl={state:'error',pct:0,error:(e.message||'').includes('cancelled')
+   ?(ar?'اتلغى التنزيل':'Download cancelled'):(e.message||'Download failed')};
+ }
+ $('#updSheet').innerHTML=updSheetHTML();
+}
+async function updCancelDl(){if(Native?.cancelUpdateDownload)await Native.cancelUpdateDownload()}
+async function updInstall(){
+ const ar=S.lang==='ar';
+ if(!Native?.installUpdate)return;
+ try{const r=await Native.installUpdate({path:updDl.path});
+  if(r.needsPermission)toast(ar?'اسمح لـ Tuneget يثبّت تطبيقات، وارجع دوس تثبيت':'Allow Tuneget to install apps, then tap Install again');
+ }catch(e){toast(e.message||'Install failed')}
+}
+if(Native?.addListener)Native.addListener('updateProgress',e=>{
+ if(updDl.state==='downloading'){updDl.pct=e.pct;
+  const bar=$('#updSheet .bar i');if(bar)bar.style.width=e.pct+'%';
+  const meta=$('#updSheet .meta b');if(meta)meta.textContent=e.pct+'%'}});
+$('#appUpdBtn').onclick=async()=>{
+ if(UPD&&UPD.available){openUpdateSheet();return}
+ $('#appUpdBtn').textContent='…';
+ const r=await checkAppUpdate(true,false);
+ if(r&&r.available)openUpdateSheet();
+ else toast(r?(S.lang==='ar'?'التطبيق محدّث':'Tuneget is up to date')
+             :(S.lang==='ar'?'مش قادر أفحص — يمكن مفيش نت':'Could not check — you may be offline'));
+ renderAppUpdateCard()};
+$('#updWrap').addEventListener('click',e=>{if(e.target.id==='updWrap')closeUpdateSheet()});
+/* Deep links: notification tap + widget taps */
+async function handleRoute(route){
+ if(route==='update'){await checkAppUpdate(true,false);openUpdateSheet()}
+ else if(route==='paste'){goTab('download');
+  try{const t=await navigator.clipboard.readText();
+   if(t){$('#url').value=t;$('#previewBtn').click()}}catch(e){$('#url').focus()}}
+ else if(route==='search'){goTab('search');setTimeout(()=>$('#searchQ').focus(),80)}
+ else if(route==='queue'||route==='download')goTab('download');
+ else if(route==='library')goTab('library');
+ else if(route==='settings')goTab('settings');
+}
+if(Native?.addListener){
+ Native.addListener('route',e=>handleRoute(e.route));
+ Native.addListener('openUpdate',()=>handleRoute('update'));
+}
+
 // Shared link from Android intent / deep link
 if(Native?.addListener)Native.addListener('sharedUrl',e=>{if(e.url){$('#url').value=e.url;$('#previewBtn').click()}});
 if(Native?.engineInfo)Native.engineInfo().then(r=>{$('#engineVer').textContent=r.version||'yt-dlp · ffmpeg'}).catch(()=>{});
 applyTheme();applyLang();renderChips();renderQueue();renderLib();
+renderAppUpdateCard();syncNativeUpdateSettings();
+if(Native?.getAppInfo)Native.getAppInfo().then(r=>{
+ if(r.version){appVersion=r.version;
+  $('#appVerLine').textContent='Tuneget+ Mobile '+r.version;
+  renderAppUpdateCard()}}).catch(()=>{});
+setTimeout(()=>checkAppUpdate(false,true),1200);
+setInterval(()=>checkAppUpdate(false,false),3600e3);
 if(S.mode==='audio')$$('#modeSeg button')[1].click();
 // Demo seed for screenshots / browser preview: ?demo=1
 if(new URLSearchParams(location.search).has('demo')){
@@ -303,6 +520,8 @@ if(new URLSearchParams(location.search).has('demo')){
           {title:'Nature documentary — Oceans',thumb:'',when:Date.now()-864e5,mode:'video'}];
  renderQueue();renderLib();
  const tab=new URLSearchParams(location.search).get('tab');
+ if(new URLSearchParams(location.search).has('updateDemo'))
+  setTimeout(async()=>{await checkAppUpdate(true,false);openUpdateSheet()},300);
  if(tab)$$('#bottomNav button').find(b=>b.dataset.tab===tab)?.click();
 }
 </script>

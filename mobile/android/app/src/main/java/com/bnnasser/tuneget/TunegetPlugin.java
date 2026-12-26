@@ -1,7 +1,14 @@
 package com.bnnasser.tuneget;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
+import android.provider.Settings;
+
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -18,6 +25,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -31,6 +42,7 @@ public class TunegetPlugin extends Plugin {
 
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     private volatile boolean engineReady = false;
+    private volatile boolean updateCancel = false;
 
     private synchronized void ensureEngine() throws YoutubeDLException {
         if (engineReady) return;
@@ -165,8 +177,11 @@ public class TunegetPlugin extends Plugin {
                     ev.put("pct", progress);
                     ev.put("eta", etaSeconds > 0 ? etaSeconds + "s" : "");
                     notifyListeners("progress", ev);
+                    setWidgetStatus("Downloading… "
+                            + Math.round(progress) + "%");
                     return null;
                 });
+                setWidgetStatus("Done — saved in Downloads/Tuneget");
                 JSObject r = new JSObject();
                 r.put("folder", dir.getAbsolutePath());
                 call.resolve(r);
@@ -209,6 +224,198 @@ public class TunegetPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("path", downloadDir("").getAbsolutePath());
         call.resolve(r);
+    }
+
+
+    // ------------------------------------------------------------------
+    // In-app update (Tuneget itself) + widget
+    // ------------------------------------------------------------------
+    @PluginMethod
+    public void getAppInfo(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("version", UpdateCheckReceiver.currentVersion(getContext()));
+        r.put("platform", "android");
+        SharedPreferences p = UpdateNotifier.prefs(getContext());
+        r.put("lastCheck", p.getLong("last_check", 0));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void setUpdateSettings(PluginCall call) {
+        SharedPreferences.Editor e =
+                UpdateNotifier.prefs(getContext()).edit();
+        if (call.getData().has("autoCheck")) {
+            e.putBoolean("auto_check",
+                    Boolean.TRUE.equals(call.getBoolean("autoCheck", true)));
+        }
+        if (call.getData().has("intervalHours")) {
+            e.putInt("interval_hours",
+                    call.getInt("intervalHours", 24));
+        }
+        if (call.getData().has("notify")) {
+            e.putBoolean("notify",
+                    Boolean.TRUE.equals(call.getBoolean("notify", true)));
+        }
+        if (call.getData().has("skippedVersion")) {
+            e.putString("skipped_version",
+                    call.getString("skippedVersion", ""));
+        }
+        e.apply();
+        UpdateNotifier.schedule(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void notifyUpdate(PluginCall call) {
+        String version = call.getString("version", "");
+        UpdateNotifier.prefs(getContext()).edit()
+                .putString("notified_version", version).apply();
+        UpdateNotifier.notifyUpdate(getContext(), version);
+        setWidgetStatus("Tuneget " + version + " update available");
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        // Android 13+ runtime permission; Capacitor activity request.
+        if (Build.VERSION.SDK_INT >= 33 && getActivity() != null) {
+            getActivity().requestPermissions(
+                    new String[]{"android.permission.POST_NOTIFICATIONS"},
+                    4203);
+        }
+        call.resolve();
+    }
+
+    /** Download the update APK inside the app, with progress events. */
+    @PluginMethod
+    public void downloadUpdate(PluginCall call) {
+        String url = call.getString("url", "");
+        String name = call.getString("name", "tuneget-update.apk");
+        if (!name.toLowerCase().endsWith(".apk")) name += ".apk";
+        final String fileName = new File(name).getName();
+        updateCancel = false;
+        pool.execute(() -> {
+            HttpURLConnection c = null;
+            try {
+                File dir = new File(getContext().getCacheDir(), "updates");
+                if (!dir.exists()) dir.mkdirs();
+                File out = new File(dir, fileName);
+                File part = new File(dir, fileName + ".part");
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("User-Agent", "Tuneget-Android");
+                c.setConnectTimeout(20000);
+                c.setReadTimeout(60000);
+                if (c.getResponseCode() / 100 != 2) {
+                    throw new Exception("Download failed: HTTP "
+                            + c.getResponseCode());
+                }
+                long total = c.getContentLengthLong();
+                long done = 0;
+                try (InputStream in = c.getInputStream();
+                     FileOutputStream fos = new FileOutputStream(part)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        if (updateCancel) {
+                            part.delete();
+                            call.reject("cancelled");
+                            return;
+                        }
+                        fos.write(buf, 0, n);
+                        done += n;
+                        JSObject ev = new JSObject();
+                        ev.put("pct", total > 0
+                                ? Math.round(done * 1000.0 / total) / 10.0
+                                : 0);
+                        ev.put("bytesDone", done);
+                        ev.put("bytesTotal", total);
+                        notifyListeners("updateProgress", ev);
+                    }
+                }
+                if (out.exists()) out.delete();
+                if (!part.renameTo(out)) {
+                    throw new Exception("Could not save the update file");
+                }
+                JSObject r = new JSObject();
+                r.put("path", out.getAbsolutePath());
+                r.put("size", out.length());
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        });
+    }
+
+    @PluginMethod
+    public void cancelUpdateDownload(PluginCall call) {
+        updateCancel = true;
+        call.resolve();
+    }
+
+    /**
+     * Hand the downloaded APK to the Android package installer.
+     * If Android has not allowed Tuneget to install apps yet, open the
+     * system setting for it and report needsPermission so the UI can
+     * explain and retry -- never a fake silent install.
+     */
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        String path = call.getString("path", "");
+        File apk = new File(path);
+        if (!apk.exists()) {
+            call.reject("Update file not found -- download it first");
+            return;
+        }
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !ctx.getPackageManager()
+                        .canRequestPackageInstalls()) {
+            Intent settings = new Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + ctx.getPackageName()));
+            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(settings);
+            JSObject r = new JSObject();
+            r.put("needsPermission", true);
+            call.resolve(r);
+            return;
+        }
+        Uri uri = FileProvider.getUriForFile(ctx,
+                ctx.getPackageName() + ".fileprovider", apk);
+        Intent install = new Intent(Intent.ACTION_VIEW);
+        install.setDataAndType(uri,
+                "application/vnd.android.package-archive");
+        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(install);
+        JSObject r = new JSObject();
+        r.put("needsPermission", false);
+        r.put("installing", true);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void setWidgetStatus(PluginCall call) {
+        setWidgetStatus(call.getString("text", ""));
+        call.resolve();
+    }
+
+    void setWidgetStatus(String text) {
+        try {
+            UpdateNotifier.prefs(getContext()).edit()
+                    .putString("widget_status", text).apply();
+            TunegetWidgetProvider.updateAll(getContext());
+        } catch (Exception ignored) { }
+    }
+
+    void emitRoute(String route) {
+        JSObject ev = new JSObject();
+        ev.put("route", route);
+        notifyListeners("route", ev);
+        if ("update".equals(route)) notifyListeners("openUpdate", ev);
     }
 
     void emitSharedUrl(String url) {

@@ -91,6 +91,7 @@ Every error ends with the next step to try, not a stack trace.
 | `tg queue` | Unfinished queue saved from the last session |
 | `tg retry` | Re-download missing files + unfinished queue items |
 | `tg doctor` / `health` | ffmpeg, yt-dlp, node, spotdl, GPU, embed defaults |
+| `tg update` | Update Tuneget itself: `tg update check\|download\|status` (GitHub Releases) |
 | `tg deps` | External dependencies: status · `tg deps install\|update\|check\|check-notify` (ffmpeg, yt-dlp, spotdl, rich — user-installed, auto-updated) |
 | `tg tui` | Dashboard: `↑↓/jk` move · `Enter` open · `d` download · `p` preview · `s` search · `l` library · `h` doctor · `v` paste · `r` retry · `a` AR/EN · `?` help · `q` quit |
 | `tg get <url> …` | Full power: `--at 03:00` schedule · `--limit 500` KB/s · `--preset clean\|artist-title\|date-title\|channel-title\|numbered` · `--subs en,ar` · `--sponsorblock remove` · `--trim 01:30-04:00` · `--json-events` |
@@ -101,6 +102,25 @@ limitation; labels still read fine and URLs/numbers stay left-to-right.
 `NO_COLOR=1` or piping output gives clean plain text, no colour codes.
 A desktop notification fires when a download finishes (where the OS
 supports it; `--no-notify` to silence).
+
+## Updating Tuneget itself
+
+Tuneget updates from inside the app (desktop + Android), separate from
+dependency updates:
+
+1. It checks the latest GitHub Release on launch and on a configurable
+   interval (Settings → Updates; daily by default).
+2. When a version is ready you get a notification outside the app;
+   clicking/tapping it opens the update screen.
+3. **Update now** downloads inside the app with progress and cancel,
+   then **Install / restart** follows the platform step: Snap refreshes
+   itself (`sudo snap refresh tuneget`), Windows replaces
+   `tuneget.exe` + `tg.exe`, Linux opens the downloaded package,
+   Android hands the APK to the Android installer.
+
+Terminal: `tg update check`, `tg update download`, `tg update status`.
+A release becomes an in-app update when it carries the platform asset
+(`tuneget.exe`/`tg.exe`, `*.deb`/`*.AppImage`/`tuneget`, `*.apk`).
 
 ## Development
 ```

@@ -1,6 +1,32 @@
 # Changelog
 
-## Unreleased
+## 1.7.6 — 2026-12-26 (in-app updates, notifications, Android widget)
+- **Update Tuneget from inside the app** (desktop + Android): checks
+  the latest GitHub Release on launch and on a configurable interval
+  (daily by default, hourly to weekly or off), with a premium update
+  card/modal — new version, release notes, download size, Update now /
+  Later / Skip this version, in-app download progress with cancel,
+  then Install / restart. Distinct from dependency updates, which keep
+  their own tab and controls.
+- **Notification outside the app** when a version is ready (desktop +
+  Android); tapping it opens the app straight on the update screen.
+  Outside Snap the existing system timer also checks while Tuneget is
+  closed; inside strict Snap checks run on launch/while open and
+  Settings says so plainly. Android checks on launch plus a daily
+  background check (Android may defer it).
+- Honest install per platform: Snap shows `sudo snap refresh tuneget`
+  guidance (Snap refreshes itself — no fake install), Windows
+  downloads `tuneget.exe` + `tg.exe` together and explains replacing
+  the running files, Linux downloads the `.deb`/AppImage/binary and
+  opens it, Android downloads the APK inside the app and hands it to
+  the Android package installer (with the install-apps permission
+  step when Android asks). SHA-256 is verified when GitHub provides a
+  digest. Offline checks are silent and use the cached result.
+- CLI: `tg update check|download|status` (`--json` supported);
+  `tg doctor` mentions a cached available app update.
+- Android home-screen **widget**: paste a link, search, and see the
+  queue status; tapping opens Tuneget on the matching screen. The
+  widget status updates as downloads progress/finish.
 - Windows terminal parity: the ready-made Windows build now ships
   `tg.exe` next to `tuneget.exe` (Linux: `tg` next to `tuneget`), both
   built from the same entry point and version, so the full terminal —
